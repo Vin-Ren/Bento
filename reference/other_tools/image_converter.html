@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Convert</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#f4f2ee;
+  --surface:#ffffff;
+  --border:#1a1a1a;
+  --text:#1a1a1a;
+  --muted:#6b6b6b;
+  --hover:#f0ede8;
+  --danger:#c0392b;
+  --success:#27ae60;
+}
+
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'IBM Plex Sans',sans-serif;font-weight:300;
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+}
+
+header{
+  width:100%;max-width:720px;
+  padding:48px 24px 20px;
+  border-bottom:2px solid var(--border);margin-bottom:40px;
+}
+header h1{font-family:'IBM Plex Mono',monospace;font-size:1.5rem;font-weight:600;letter-spacing:-0.02em}
+header p{font-size:0.85rem;color:var(--muted);margin-top:4px}
+
+main{width:100%;max-width:720px;padding:0 24px 80px;display:flex;flex-direction:column;gap:20px}
+
+/* drop zone */
+#drop-zone{
+  border:2px dashed var(--border);background:var(--surface);
+  padding:48px 32px;text-align:center;cursor:pointer;transition:background 0.15s;
+}
+#drop-zone:hover,#drop-zone.drag{background:var(--hover)}
+#drop-zone input{display:none}
+.drop-icon{font-family:'IBM Plex Mono',monospace;font-size:2rem;font-weight:400;color:#ccc;margin-bottom:16px;display:block;letter-spacing:-0.05em}
+#drop-zone p{font-size:0.9rem;color:var(--muted)}
+#drop-zone small{font-size:0.75rem;color:#aaa;display:block;margin-top:6px;font-family:'IBM Plex Mono',monospace}
+
+/* file card */
+#file-card{display:none;border:2px solid var(--border);background:var(--surface);padding:16px 20px;align-items:center;gap:16px}
+#file-card.show{display:flex}
+.fc-label{font-family:'IBM Plex Mono',monospace;font-size:0.7rem;font-weight:600;letter-spacing:0.1em;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+.fc-name{font-size:0.9rem;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-size{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--muted)}
+.fc-main{flex:1;min-width:0}
+#rm-btn{background:none;border:none;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:1rem;color:var(--muted);padding:4px 8px;transition:color 0.15s}
+#rm-btn:hover{color:var(--danger)}
+
+/* controls */
+#controls-section{display:none}
+#controls-section.show{display:block}
+.section-label{font-family:'IBM Plex Mono',monospace;font-size:0.7rem;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+
+.mode-row{border:2px solid var(--border);background:var(--surface);display:flex}
+.mode-btn{
+  flex:1;padding:14px 8px;background:none;border:none;cursor:pointer;
+  font-family:'IBM Plex Mono',monospace;font-size:0.72rem;font-weight:400;
+  letter-spacing:0.04em;color:var(--muted);transition:background 0.1s,color 0.1s;
+  border-right:1px solid #ddd;line-height:1.4;
+}
+.mode-btn:last-child{border-right:none}
+.mode-btn:hover{background:var(--hover);color:var(--text)}
+.mode-btn.active{background:var(--text);color:var(--bg);font-weight:500}
+
+/* dynamic options panel */
+#options-panel{border:2px solid var(--border);border-top:none;background:var(--bg);padding:16px 20px;display:none;gap:16px;flex-direction:column}
+#options-panel.show{display:flex}
+.opt-group{display:none;flex-direction:column;gap:6px}
+.opt-group.show{display:flex}
+.opt-label{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)}
+
+/* ── CUSTOM DROPDOWN FIX ── */
+select.util-select { display: none; } /* Hide native selects entirely */
+
+.cs-wrapper { position: relative; width: 100%; user-select: none; }
+.cs-trigger {
+  display: flex; justify-content: space-between; align-items: center;
+  border: 2px solid var(--border); background: var(--surface);
+  padding: 10px 14px; font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem;
+  cursor: pointer; transition: background 0.1s; color: var(--text);
+}
+.cs-trigger:hover, .cs-trigger.open { background: var(--hover); }
+.cs-dropdown {
+  position: absolute; top: calc(100% - 2px); left: 0; right: 0;
+  border: 2px solid var(--border); background: var(--surface);
+  display: none; flex-direction: column; z-index: 50;
+  max-height: 240px; overflow-y: auto;
+}
+.cs-dropdown.show { display: flex; }
+.cs-option {
+  padding: 12px 14px; font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem;
+  cursor: pointer; transition: background 0.1s; color: var(--text);
+}
+.cs-option:hover { background: var(--hover); }
+.cs-option.active { background: var(--text); color: var(--bg); font-weight: 500; }
+
+/* Custom Scrollbar for Dropdown */
+.cs-dropdown::-webkit-scrollbar { width: 10px; }
+.cs-dropdown::-webkit-scrollbar-track { background: var(--surface); border-left: 2px solid var(--border); }
+.cs-dropdown::-webkit-scrollbar-thumb { background: var(--border); }
+/* ───────────────────────── */
+
+.info-panel{border:2px solid var(--border);border-top:none;background:var(--surface);padding:16px 20px;display:flex;gap:32px;flex-wrap:wrap}
+.info-item{flex:1;min-width:100px}
+.info-key{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.info-val{font-family:'IBM Plex Mono',monospace;font-size:0.82rem;color:var(--text)}
+
+/* button */
+#convert-btn{
+  width:100%;padding:16px;
+  font-family:'IBM Plex Mono',monospace;font-size:0.9rem;font-weight:600;
+  letter-spacing:0.06em;text-transform:uppercase;
+  cursor:pointer;border:2px solid var(--border);
+  background:var(--text);color:var(--bg);transition:background 0.15s;
+}
+#convert-btn:hover:not(:disabled){background:#333}
+#convert-btn:disabled{opacity:0.3;cursor:not-allowed}
+
+/* result */
+#result-section{display:none;border:2px solid var(--border);background:var(--surface)}
+#result-section.show{display:block}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:2px solid var(--border)}
+.stat{padding:20px;border-right:1px solid #ddd}
+.stat:last-child{border-right:none}
+.stat-label{font-family:'IBM Plex Mono',monospace;font-size:0.65rem;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.stat-val{font-family:'IBM Plex Mono',monospace;font-size:1.2rem;font-weight:500;color:var(--text)}
+.stat-val.good{color:var(--success)}
+.stat-val.bad{color:var(--danger)}
+
+#dl-btn{
+  display:block;width:100%;padding:16px;
+  font-family:'IBM Plex Mono',monospace;font-size:0.82rem;font-weight:500;
+  letter-spacing:0.08em;text-transform:uppercase;
+  cursor:pointer;border:none;background:none;color:var(--text);
+  transition:background 0.15s;text-align:center;
+}
+#dl-btn:hover{background:var(--hover)}
+.note{font-size:0.78rem;color:var(--muted);padding:0 20px 16px;line-height:1.6}
+
+.error-box{border:2px solid var(--danger);background:#fff5f5;padding:16px 20px;font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:var(--danger);line-height:1.6;display:none}
+.error-box.show{display:block}
+
+.preview-img { max-width: 60px; max-height: 60px; object-fit: contain; border: 1px solid #ddd; padding: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>image/convert</h1>
+  <p>canvas api · runs locally · multi-format · nothing uploaded</p>
+</header>
+
+<main>
+
+  <div id="drop-zone">
+    <input type="file" id="file-input" accept="image/*">
+    <span class="drop-icon">IMG</span>
+    <p>drop an image here, or click to browse</p>
+    <small>processed entirely in your browser</small>
+  </div>
+
+  <div id="file-card">
+    <img id="fc-preview" class="preview-img" src="" alt="preview" style="display:none;">
+    <div class="fc-main">
+      <div class="fc-label">selected file</div>
+      <div class="fc-name" id="fc-name">—</div>
+      <div class="fc-size" id="fc-size">—</div>
+    </div>
+    <button id="rm-btn" aria-label="remove">✕</button>
+  </div>
+
+  <div id="controls-section">
+    <div class="section-label">output format</div>
+    <div class="mode-row">
+      <button class="mode-btn active" data-mode="webp">
+        webp<br><span style="font-size:0.65rem;opacity:0.7">modern</span>
+      </button>
+      <button class="mode-btn" data-mode="png">
+        png<br><span style="font-size:0.65rem;opacity:0.7">lossless</span>
+      </button>
+      <button class="mode-btn" data-mode="jpg">
+        jpg<br><span style="font-size:0.65rem;opacity:0.7">compressed</span>
+      </button>
+      <button class="mode-btn" data-mode="ico">
+        ico<br><span style="font-size:0.65rem;opacity:0.7">windows icon</span>
+      </button>
+    </div>
+    
+    <div id="options-panel">
+      <div class="opt-group" id="opt-grp-quality">
+        <label class="opt-label" for="sel-quality">compression quality</label>
+        <select id="sel-quality" class="util-select">
+          <option value="1.0">100% [MAXIMUM]</option>
+          <option value="0.9">90% [HIGH]</option>
+          <option value="0.8" selected>80% [DEFAULT]</option>
+          <option value="0.6">60% [MEDIUM]</option>
+          <option value="0.4">40% [LOW]</option>
+          <option value="0.1">10% [POTATO]</option>
+        </select>
+      </div>
+
+      <div class="opt-group" id="opt-grp-bg">
+        <label class="opt-label" for="sel-bg">matte / background fill</label>
+        <select id="sel-bg" class="util-select">
+          <option value="#FFFFFF" selected>WHITE [STANDARD]</option>
+          <option value="#000000">BLACK</option>
+        </select>
+      </div>
+
+      <div class="opt-group" id="opt-grp-size">
+        <label class="opt-label" for="sel-size">icon size target</label>
+        <select id="sel-size" class="util-select">
+          <option value="256" selected>256x256 [HIGH RES]</option>
+          <option value="128">128x128</option>
+          <option value="64">64x64</option>
+          <option value="48">48x48 [WINDOWS STD]</option>
+          <option value="32">32x32 [TASKBAR]</option>
+          <option value="16">16x16 [FAVICON]</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="info-panel">
+      <div class="info-item">
+        <div class="info-key">type</div>
+        <div class="info-val" id="info-type">lossy</div>
+      </div>
+      <div class="info-item">
+        <div class="info-key">transparency</div>
+        <div class="info-val" id="info-alpha">supported</div>
+      </div>
+    </div>
+  </div>
+
+  <button id="convert-btn" disabled>Convert →</button>
+
+  <div class="error-box" id="error-box"></div>
+
+  <div id="result-section">
+    <div class="stats-row">
+      <div class="stat"><div class="stat-label">original</div><div class="stat-val" id="r-orig">—</div></div>
+      <div class="stat"><div class="stat-label">converted</div><div class="stat-val" id="r-conv">—</div></div>
+      <div class="stat"><div class="stat-label">diff</div><div class="stat-val" id="r-diff">—</div></div>
+    </div>
+    <button id="dl-btn">↓ &nbsp;download converted image</button>
+  </div>
+
+</main>
+
+<script>
+// ── custom select initializer ───────────────────────────────────
+function initCustomSelects() {
+  document.querySelectorAll('select.util-select').forEach(select => {
+    // Prevent double initialization if script runs twice
+    if (select.nextElementSibling && select.nextElementSibling.classList.contains('cs-wrapper')) return;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'cs-wrapper';
+
+    const trigger = document.createElement('div');
+    trigger.className = 'cs-trigger';
+    const textSpan = document.createElement('span');
+    textSpan.textContent = select.options[select.selectedIndex].text;
+    const iconSpan = document.createElement('span');
+    iconSpan.textContent = '[v]';
+    trigger.appendChild(textSpan);
+    trigger.appendChild(iconSpan);
+
+    const dropdown = document.createElement('div');
+    dropdown.className = 'cs-dropdown';
+
+    const optEls = [];
+    Array.from(select.options).forEach(opt => {
+      const item = document.createElement('div');
+      item.className = 'cs-option';
+      if (opt.selected) item.classList.add('active');
+      item.textContent = opt.text;
+
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        select.value = opt.value;
+        textSpan.textContent = opt.text;
+        
+        // Update active classes
+        optEls.forEach(el => el.classList.remove('active'));
+        item.classList.add('active');
+        
+        dropdown.classList.remove('show');
+        trigger.classList.remove('open');
+      });
+      dropdown.appendChild(item);
+      optEls.push(item);
+    });
+
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = dropdown.classList.contains('show');
+      
+      // Close all other dropdowns
+      document.querySelectorAll('.cs-dropdown').forEach(d => d.classList.remove('show'));
+      document.querySelectorAll('.cs-trigger').forEach(t => t.classList.remove('open'));
+      
+      if (!isOpen) {
+        dropdown.classList.add('show');
+        trigger.classList.add('open');
+      }
+    });
+
+    wrapper.appendChild(trigger);
+    wrapper.appendChild(dropdown);
+    select.parentNode.insertBefore(wrapper, select.nextSibling);
+  });
+
+  // Close dropdowns when clicking outside
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.cs-dropdown').forEach(d => d.classList.remove('show'));
+    document.querySelectorAll('.cs-trigger').forEach(t => t.classList.remove('open'));
+  });
+}
+
+// ── format definitions ──────────────────────────────────────────
+const FORMATS = {
+  webp: { type: 'lossy / lossless', alpha: 'supported', mime: 'image/webp', opts: ['quality'] },
+  png:  { type: 'lossless', alpha: 'supported', mime: 'image/png', opts: [] },
+  jpg:  { type: 'lossy', alpha: 'flattened', mime: 'image/jpeg', opts: ['quality', 'bg'] },
+  ico:  { type: 'uncompressed', alpha: 'supported', mime: 'image/x-icon', opts: ['size'] }
+};
+
+let imageFile = null;
+let currentMode = 'webp';
+let outBlob = null;
+let outExt = 'webp';
+
+// ── dom refs ──────────────────────────────────────────────────
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const fileCard   = document.getElementById('file-card');
+const fcPreview  = document.getElementById('fc-preview');
+const fcNameEl   = document.getElementById('fc-name');
+const fcSizeEl   = document.getElementById('fc-size');
+const rmBtn      = document.getElementById('rm-btn');
+
+const ctrlSec    = document.getElementById('controls-section');
+const modeBtns   = document.querySelectorAll('.mode-btn');
+
+const optsPanel  = document.getElementById('options-panel');
+const grpQuality = document.getElementById('opt-grp-quality');
+const grpBg      = document.getElementById('opt-grp-bg');
+const grpSize    = document.getElementById('opt-grp-size');
+const selQuality = document.getElementById('sel-quality');
+const selBg      = document.getElementById('sel-bg');
+const selSize    = document.getElementById('sel-size');
+
+const convertBtn = document.getElementById('convert-btn');
+const resultSec  = document.getElementById('result-section');
+const errorBox   = document.getElementById('error-box');
+const rOrig      = document.getElementById('r-orig');
+const rConv      = document.getElementById('r-conv');
+const rDiff      = document.getElementById('r-diff');
+const dlBtn      = document.getElementById('dl-btn');
+
+// Initialize custom UI
+initCustomSelects();
+
+function fmt(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(2) + ' MB';
+}
+
+function updateFormatUI(mode) {
+  const m = FORMATS[mode];
+  
+  // Update info panel
+  document.getElementById('info-type').textContent  = m.type;
+  document.getElementById('info-alpha').textContent = m.alpha;
+  
+  // Toggle dynamic controls
+  grpQuality.classList.remove('show');
+  grpBg.classList.remove('show');
+  grpSize.classList.remove('show');
+  optsPanel.classList.remove('show');
+
+  if (m.opts.length > 0) {
+    optsPanel.classList.add('show');
+    if (m.opts.includes('quality')) grpQuality.classList.add('show');
+    if (m.opts.includes('bg')) grpBg.classList.add('show');
+    if (m.opts.includes('size')) grpSize.classList.add('show');
+  }
+}
+updateFormatUI(currentMode);
+
+// ── drop / select ─────────────────────────────────────────────
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadFile(f);
+  else showError("Please upload a valid image file.");
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+function loadFile(f) {
+  hideError();
+  imageFile = f; outBlob = null;
+  fcNameEl.textContent = f.name;
+  fcSizeEl.textContent = fmt(f.size);
+  
+  const url = URL.createObjectURL(f);
+  fcPreview.src = url;
+  fcPreview.style.display = 'block';
+
+  fileCard.classList.add('show');
+  ctrlSec.classList.add('show');
+  convertBtn.disabled = false;
+  resultSec.classList.remove('show');
+}
+
+rmBtn.addEventListener('click', () => {
+  imageFile = null; outBlob = null; fileInput.value = '';
+  if (fcPreview.src) URL.revokeObjectURL(fcPreview.src);
+  fcPreview.src = '';
+  fcPreview.style.display = 'none';
+  fileCard.classList.remove('show');
+  ctrlSec.classList.remove('show');
+  resultSec.classList.remove('show');
+  hideError();
+  convertBtn.disabled = true;
+});
+
+modeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    modeBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = btn.dataset.mode;
+    updateFormatUI(currentMode);
+  });
+});
+
+function showError(msg) {
+  errorBox.textContent = 'error: ' + msg;
+  errorBox.classList.add('show');
+}
+function hideError() {
+  errorBox.classList.remove('show');
+}
+
+// ── convert ───────────────────────────────────────────────────
+convertBtn.addEventListener('click', async () => {
+  if (!imageFile) return;
+  
+  convertBtn.disabled = true;
+  convertBtn.textContent = 'Processing...';
+  resultSec.classList.remove('show');
+  hideError();
+
+  try {
+    const formatConf = FORMATS[currentMode];
+    outExt = currentMode;
+    
+    const img = new Image();
+    const objUrl = URL.createObjectURL(imageFile);
+    
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error("Failed to load image into canvas."));
+      img.src = objUrl;
+    });
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    
+    let targetWidth = img.width;
+    let targetHeight = img.height;
+    
+    // Override dimensions if ICO
+    let icoTargetSize = 256;
+    if (currentMode === 'ico') {
+      icoTargetSize = parseInt(selSize.value, 10);
+      targetWidth = icoTargetSize;
+      targetHeight = icoTargetSize;
+    }
+    
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+
+    // Handle JPG Background Matte
+    if (currentMode === 'jpg') {
+      ctx.fillStyle = selBg.value;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+    URL.revokeObjectURL(objUrl);
+
+    // Render logic
+    if (currentMode === 'ico') {
+      outBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const buffer = await outBlob.arrayBuffer();
+      outBlob = createIco(buffer, icoTargetSize);
+    } else {
+      const quality = (currentMode === 'jpg' || currentMode === 'webp') 
+        ? parseFloat(selQuality.value) 
+        : undefined;
+      outBlob = await new Promise(resolve => canvas.toBlob(resolve, formatConf.mime, quality));
+    }
+
+    if (!outBlob) throw new Error("Conversion failed. Canvas returned null.");
+
+    // Update Stats UI
+    const orig = imageFile.size;
+    const conv = outBlob.size;
+    const pct  = Math.round((1 - conv / orig) * 100);
+
+    rOrig.textContent = fmt(orig);
+    rConv.textContent = fmt(conv);
+    
+    if (pct > 0) {
+      rDiff.textContent = '−' + pct + '%';
+      rDiff.className = 'stat-val good';
+    } else if (pct < 0) {
+      rDiff.textContent = '+' + Math.abs(pct) + '%';
+      rDiff.className = 'stat-val bad';
+    } else {
+      rDiff.textContent = '0%';
+      rDiff.className = 'stat-val';
+    }
+
+    resultSec.classList.add('show');
+
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    convertBtn.disabled = false;
+    convertBtn.textContent = 'Convert →';
+  }
+});
+
+// ── ico generator ─────────────────────────────────────────────
+function createIco(pngBuffer, size) {
+  const pngSize = pngBuffer.byteLength;
+  const icoSize = 6 + 16 + pngSize; 
+  const buffer = new ArrayBuffer(icoSize);
+  const view = new DataView(buffer);
+  
+  view.setUint16(0, 0, true);
+  view.setUint16(2, 1, true);
+  view.setUint16(4, 1, true);
+  
+  view.setUint8(6, size === 256 ? 0 : size);
+  view.setUint8(7, size === 256 ? 0 : size);
+  view.setUint8(8, 0);
+  view.setUint8(9, 0);
+  view.setUint16(10, 1, true);
+  view.setUint16(12, 32, true);
+  view.setUint32(14, pngSize, true);
+  view.setUint32(18, 22, true);
+  
+  const uint8Array = new Uint8Array(buffer);
+  uint8Array.set(new Uint8Array(pngBuffer), 22);
+  
+  return new Blob([buffer], { type: 'image/x-icon' });
+}
+
+// ── download ──────────────────────────────────────────────────
+dlBtn.addEventListener('click', () => {
+  if (!outBlob) return;
+  const url  = URL.createObjectURL(outBlob);
+  const a    = document.createElement('a');
+  
+  const baseName = imageFile.name.substring(0, imageFile.name.lastIndexOf('.')) || imageFile.name;
+  let suffix = '';
+  if (currentMode === 'ico') suffix = `_${selSize.value}px`;
+  
+  a.href = url;
+  a.download = `${baseName}_converted${suffix}.${outExt}`;
+  document.body.appendChild(a); 
+  a.click(); 
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Merge</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f4f2ee;
+    --surface: #ffffff;
+    --border: #1a1a1a;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #1a1a1a;
+    --hover: #f0ede8;
+    --danger: #c0392b;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  header {
+    width: 100%;
+    max-width: 720px;
+    padding: 48px 24px 0;
+    border-bottom: 2px solid var(--border);
+    margin-bottom: 40px;
+    padding-bottom: 20px;
+  }
+
+  header h1 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  header p {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  main {
+    width: 100%;
+    max-width: 720px;
+    padding: 0 24px 60px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* Drop Zone */
+  #drop-zone {
+    border: 2px dashed var(--border);
+    background: var(--surface);
+    padding: 48px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+  }
+
+  #drop-zone:hover, #drop-zone.drag-over {
+    background: var(--hover);
+  }
+
+  #drop-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  #drop-zone .icon {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 2rem;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  #drop-zone .label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.9rem;
+    font-weight: 500;
+    display: block;
+  }
+
+  #drop-zone .sublabel {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 6px;
+    display: block;
+  }
+
+  /* File List */
+  #file-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    display: none;
+  }
+
+  #file-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--border);
+    color: #fff;
+  }
+
+  #file-list-header span {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  #file-list-header button {
+    background: none;
+    border: 1px solid rgba(255,255,255,0.4);
+    color: #fff;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  #file-list-header button:hover { background: rgba(255,255,255,0.15); }
+
+  .file-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e8e5df;
+    cursor: grab;
+    transition: background 0.1s;
+    user-select: none;
+  }
+
+  .file-item:last-child { border-bottom: none; }
+  .file-item:hover { background: var(--hover); }
+  .file-item.dragging { opacity: 0.4; }
+  .file-item.drag-target { border-top: 2px solid var(--accent); }
+
+  .file-handle {
+    font-size: 0.9rem;
+    color: var(--muted);
+    cursor: grab;
+    flex-shrink: 0;
+  }
+
+  .file-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    width: 20px;
+    flex-shrink: 0;
+  }
+
+  .file-name {
+    flex: 1;
+    font-size: 0.85rem;
+    font-family: 'IBM Plex Mono', monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .file-size {
+    font-size: 0.75rem;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .file-remove {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 2px 6px;
+    transition: color 0.1s;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .file-remove:hover { color: var(--danger); }
+
+  /* Actions */
+  .actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  #merge-btn {
+    background: var(--accent);
+    color: #fff;
+    border: 2px solid var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 500;
+    padding: 12px 28px;
+    cursor: pointer;
+    letter-spacing: 0.04em;
+    transition: background 0.15s, color 0.15s;
+    flex: 1;
+  }
+
+  #merge-btn:hover:not(:disabled) { background: #333; border-color: #333; }
+  #merge-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  #add-more-btn {
+    background: none;
+    color: var(--text);
+    border: 2px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.85rem;
+    padding: 12px 20px;
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #add-more-btn:hover { background: var(--hover); }
+
+  #add-more-btn input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  /* Status */
+  #status {
+    display: none;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  #status.error { border-color: var(--danger); color: var(--danger); }
+  #status.success { border-color: #27ae60; color: #27ae60; }
+  #status.loading { color: var(--muted); }
+
+  /* Progress bar */
+  #progress-bar {
+    display: none;
+    height: 3px;
+    background: #e0ddd8;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #progress-bar.active { display: block; }
+
+  #progress-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.2s;
+  }
+
+  footer {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: center;
+    padding: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PDF_MERGE</h1>
+  <p>Drag to reorder · All processing done in your browser</p>
+</header>
+
+<main>
+  <!-- Drop Zone -->
+  <div id="drop-zone">
+    <input type="file" id="file-input" multiple accept=".pdf" />
+    <span class="icon">⊕</span>
+    <span class="label">Drop PDF files here</span>
+    <span class="sublabel">or click to browse · multiple files allowed</span>
+  </div>
+
+  <!-- File List -->
+  <div id="file-list">
+    <div id="file-list-header">
+      <span id="file-count">0 files</span>
+      <button id="clear-btn">clear all</button>
+    </div>
+    <div id="file-items"></div>
+  </div>
+
+  <!-- Progress -->
+  <div id="progress-bar"><div id="progress-fill"></div></div>
+
+  <!-- Status -->
+  <div id="status"></div>
+
+  <!-- Actions -->
+  <div class="actions" id="actions" style="display:none">
+    <button id="add-more-btn">
+      + add more
+      <input type="file" id="add-more-input" multiple accept=".pdf" />
+    </button>
+    <button id="merge-btn">merge &amp; download</button>
+  </div>
+</main>
+
+<footer>no files are uploaded to any server</footer>
+
+<script>
+  let files = []; // {name, size, arrayBuffer}
+  let dragSrcIdx = null;
+
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+  const fileList = document.getElementById('file-list');
+  const fileItems = document.getElementById('file-items');
+  const fileCount = document.getElementById('file-count');
+  const clearBtn = document.getElementById('clear-btn');
+  const mergeBtn = document.getElementById('merge-btn');
+  const actions = document.getElementById('actions');
+  const status = document.getElementById('status');
+  const progressBar = document.getElementById('progress-bar');
+  const progressFill = document.getElementById('progress-fill');
+  const addMoreInput = document.getElementById('add-more-input');
+
+  // Drag over drop zone
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    handleFiles([...e.dataTransfer.files]);
+  });
+
+  fileInput.addEventListener('change', e => { handleFiles([...e.target.files]); e.target.value = ''; });
+  addMoreInput.addEventListener('change', e => { handleFiles([...e.target.files]); e.target.value = ''; });
+  clearBtn.addEventListener('click', () => { files = []; render(); });
+  mergeBtn.addEventListener('click', doMerge);
+
+  async function handleFiles(newFiles) {
+    const pdfs = newFiles.filter(f => f.type === 'application/pdf' || f.name.endsWith('.pdf'));
+    if (pdfs.length === 0) { showStatus('No PDF files found in selection.', 'error'); return; }
+
+    hideStatus();
+    for (const f of pdfs) {
+      const ab = await f.arrayBuffer();
+      files.push({ name: f.name, size: f.size, arrayBuffer: ab });
+    }
+    render();
+  }
+
+  function render() {
+    const hasFiles = files.length > 0;
+    fileList.style.display = hasFiles ? 'block' : 'none';
+    actions.style.display = hasFiles ? 'flex' : 'none';
+    fileCount.textContent = `${files.length} file${files.length !== 1 ? 's' : ''}`;
+    mergeBtn.disabled = files.length < 2;
+
+    fileItems.innerHTML = '';
+    files.forEach((f, i) => {
+      const item = document.createElement('div');
+      item.className = 'file-item';
+      item.draggable = true;
+      item.dataset.idx = i;
+      item.innerHTML = `
+        <span class="file-handle">⠿</span>
+        <span class="file-num">${String(i + 1).padStart(2, '0')}</span>
+        <span class="file-name" title="${esc(f.name)}">${esc(f.name)}</span>
+        <span class="file-size">${fmtSize(f.size)}</span>
+        <button class="file-remove" data-idx="${i}" title="Remove">✕</button>
+      `;
+
+      // Drag-to-reorder
+      item.addEventListener('dragstart', () => { dragSrcIdx = i; setTimeout(() => item.classList.add('dragging'), 0); });
+      item.addEventListener('dragend', () => { item.classList.remove('dragging'); clearDragTargets(); });
+      item.addEventListener('dragover', e => { e.preventDefault(); clearDragTargets(); item.classList.add('drag-target'); });
+      item.addEventListener('drop', e => {
+        e.preventDefault();
+        if (dragSrcIdx !== null && dragSrcIdx !== i) {
+          const moved = files.splice(dragSrcIdx, 1)[0];
+          files.splice(i, 0, moved);
+          render();
+        }
+      });
+
+      item.querySelector('.file-remove').addEventListener('click', () => {
+        files.splice(i, 1);
+        render();
+      });
+
+      fileItems.appendChild(item);
+    });
+  }
+
+  function clearDragTargets() {
+    document.querySelectorAll('.drag-target').forEach(el => el.classList.remove('drag-target'));
+  }
+
+  async function doMerge() {
+    if (files.length < 2) return;
+    mergeBtn.disabled = true;
+    showStatus('Merging...', 'loading');
+    progressBar.classList.add('active');
+    progressFill.style.width = '0%';
+
+    try {
+      const { PDFDocument } = PDFLib;
+      const merged = await PDFDocument.create();
+
+      for (let i = 0; i < files.length; i++) {
+        progressFill.style.width = `${Math.round((i / files.length) * 90)}%`;
+        const src = await PDFDocument.load(files[i].arrayBuffer);
+        const pages = await merged.copyPages(src, src.getPageIndices());
+        pages.forEach(p => merged.addPage(p));
+      }
+
+      progressFill.style.width = '95%';
+      const bytes = await merged.save();
+      progressFill.style.width = '100%';
+
+      // Convert to base64 data URI — works in sandboxed iframes
+      const uint8 = new Uint8Array(bytes);
+      let binary = '';
+      for (let i = 0; i < uint8.length; i += 8192) {
+        binary += String.fromCharCode(...uint8.subarray(i, i + 8192));
+      }
+      const dataUri = 'data:application/pdf;base64,' + btoa(binary);
+      const a = document.createElement('a');
+      a.href = dataUri;
+      a.download = 'merged.pdf';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      showStatus(`✓ Merged ${files.length} files · ${fmtSize(bytes.byteLength)}`, 'success');
+    } catch (err) {
+      showStatus(`Error: ${err.message}`, 'error');
+    } finally {
+      mergeBtn.disabled = false;
+      setTimeout(() => { progressBar.classList.remove('active'); progressFill.style.width = '0%'; }, 800);
+    }
+  }
+
+  function showStatus(msg, type) {
+    status.textContent = msg;
+    status.className = type;
+    status.style.display = 'block';
+  }
+
+  function hideStatus() {
+    status.style.display = 'none';
+  }
+
+  function fmtSize(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+    return (b / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function esc(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+</script>
+</body>
+</html>

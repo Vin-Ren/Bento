@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Compress</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#f4f2ee;
+  --surface:#ffffff;
+  --border:#1a1a1a;
+  --text:#1a1a1a;
+  --muted:#6b6b6b;
+  --hover:#f0ede8;
+  --danger:#c0392b;
+  --success:#27ae60;
+}
+
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'IBM Plex Sans',sans-serif;font-weight:300;
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+}
+
+header{
+  width:100%;max-width:720px;
+  padding:48px 24px 20px;
+  border-bottom:2px solid var(--border);margin-bottom:40px;
+}
+header h1{font-family:'IBM Plex Mono',monospace;font-size:1.5rem;font-weight:600;letter-spacing:-0.02em}
+header p{font-size:0.85rem;color:var(--muted);margin-top:4px}
+
+main{width:100%;max-width:720px;padding:0 24px 80px;display:flex;flex-direction:column;gap:20px}
+
+/* drop zone */
+#drop-zone{
+  border:2px dashed var(--border);background:var(--surface);
+  padding:48px 32px;text-align:center;cursor:pointer;transition:background 0.15s;
+}
+#drop-zone:hover,#drop-zone.drag{background:var(--hover)}
+#drop-zone input{display:none}
+.drop-icon{font-family:'IBM Plex Mono',monospace;font-size:2rem;font-weight:400;color:#ccc;margin-bottom:16px;display:block;letter-spacing:-0.05em}
+#drop-zone p{font-size:0.9rem;color:var(--muted)}
+#drop-zone small{font-size:0.75rem;color:#aaa;display:block;margin-top:6px;font-family:'IBM Plex Mono',monospace}
+
+/* file card */
+#file-card{display:none;border:2px solid var(--border);background:var(--surface);padding:16px 20px;align-items:center;gap:16px}
+#file-card.show{display:flex}
+.fc-label{font-family:'IBM Plex Mono',monospace;font-size:0.7rem;font-weight:600;letter-spacing:0.1em;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+.fc-name{font-size:0.9rem;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-size{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--muted)}
+.fc-main{flex:1;min-width:0}
+#rm-btn{background:none;border:none;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:1rem;color:var(--muted);padding:4px 8px;transition:color 0.15s}
+#rm-btn:hover{color:var(--danger)}
+
+/* controls */
+#controls-section{display:none}
+#controls-section.show{display:block}
+.section-label{font-family:'IBM Plex Mono',monospace;font-size:0.7rem;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+
+.mode-row{border:2px solid var(--border);background:var(--surface);display:flex}
+.mode-btn{
+  flex:1;padding:14px 8px;background:none;border:none;cursor:pointer;
+  font-family:'IBM Plex Mono',monospace;font-size:0.72rem;font-weight:400;
+  letter-spacing:0.04em;color:var(--muted);transition:background 0.1s,color 0.1s;
+  border-right:1px solid #ddd;line-height:1.4;
+}
+.mode-btn:last-child{border-right:none}
+.mode-btn:hover{background:var(--hover);color:var(--text)}
+.mode-btn.active{background:var(--text);color:var(--bg);font-weight:500}
+
+.info-panel{border:2px solid var(--border);border-top:none;background:var(--surface);padding:16px 20px;display:flex;gap:32px;flex-wrap:wrap}
+.info-key{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.info-val{font-family:'IBM Plex Mono',monospace;font-size:0.82rem;color:var(--text)}
+
+/* button */
+#compress-btn{
+  width:100%;padding:16px;
+  font-family:'IBM Plex Mono',monospace;font-size:0.9rem;font-weight:600;
+  letter-spacing:0.06em;text-transform:uppercase;
+  cursor:pointer;border:2px solid var(--border);
+  background:var(--text);color:var(--bg);transition:background 0.15s;
+}
+#compress-btn:hover:not(:disabled){background:#333}
+#compress-btn:disabled{opacity:0.3;cursor:not-allowed}
+
+/* progress */
+#progress-section{display:none}
+#progress-section.show{display:block}
+
+.progress-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.progress-label{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--muted)}
+.progress-pct{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;font-weight:600;color:var(--text)}
+
+.progress-track{height:2px;background:#ddd;overflow:hidden;margin-bottom:10px;position:relative}
+.progress-fill{height:100%;background:var(--text);width:0%;transition:width 0.5s cubic-bezier(0.4,0,0.2,1)}
+.progress-fill.indeterminate{
+  width:30%!important;
+  animation:indeterminate 1.4s ease-in-out infinite;
+}
+@keyframes indeterminate{
+  0%{left:-30%;width:30%}
+  50%{left:35%;width:50%}
+  100%{left:110%;width:30%}
+}
+
+.progress-detail{
+  font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:#aaa;
+  margin-top:4px;min-height:1.2em;
+}
+
+.wasm-notice{
+  margin-top:12px;
+  border:1px solid #ddd;background:var(--surface);padding:12px 16px;
+  font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:var(--muted);line-height:1.6;
+}
+.wasm-notice strong{font-weight:600;color:var(--text)}
+
+/* result */
+#result-section{display:none;border:2px solid var(--border);background:var(--surface)}
+#result-section.show{display:block}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:2px solid var(--border)}
+.stat{padding:20px;border-right:1px solid #ddd}
+.stat:last-child{border-right:none}
+.stat-label{font-family:'IBM Plex Mono',monospace;font-size:0.65rem;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.stat-val{font-family:'IBM Plex Mono',monospace;font-size:1.2rem;font-weight:500;color:var(--text)}
+.stat-val.good{color:var(--success)}
+.stat-val.bad{color:var(--danger)}
+
+#dl-btn{
+  display:block;width:100%;padding:16px;
+  font-family:'IBM Plex Mono',monospace;font-size:0.82rem;font-weight:500;
+  letter-spacing:0.08em;text-transform:uppercase;
+  cursor:pointer;border:none;background:none;color:var(--text);
+  transition:background 0.15s;text-align:center;
+}
+#dl-btn:hover{background:var(--hover)}
+.note{font-size:0.78rem;color:var(--muted);padding:0 20px 16px;line-height:1.6}
+
+.error-box{border:2px solid var(--danger);background:#fff5f5;padding:16px 20px;font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:var(--danger);line-height:1.6;display:none}
+.error-box.show{display:block}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>pdf/compress</h1>
+  <p>ghostscript wasm · runs locally · text stays selectable · nothing uploaded</p>
+</header>
+
+<main>
+
+  <div id="drop-zone">
+    <input type="file" id="file-input" accept="application/pdf">
+    <span class="drop-icon">PDF</span>
+    <p>drop a pdf here, or click to browse</p>
+    <small>processed entirely in your browser</small>
+  </div>
+
+  <div id="file-card">
+    <div class="fc-main">
+      <div class="fc-label">selected file</div>
+      <div class="fc-name" id="fc-name">—</div>
+      <div class="fc-size" id="fc-size">—</div>
+    </div>
+    <button id="rm-btn" aria-label="remove">✕</button>
+  </div>
+
+  <div id="controls-section">
+    <div class="section-label">compression level</div>
+    <div class="mode-row">
+      <button class="mode-btn" data-mode="screen">
+        screen<br><span style="font-size:0.65rem;opacity:0.7">72 dpi</span>
+      </button>
+      <button class="mode-btn" data-mode="web">
+        web<br><span style="font-size:0.65rem;opacity:0.7">96 dpi</span>
+      </button>
+      <button class="mode-btn active" data-mode="ebook">
+        ebook<br><span style="font-size:0.65rem;opacity:0.7">150 dpi</span>
+      </button>
+      <button class="mode-btn" data-mode="printer">
+        printer<br><span style="font-size:0.65rem;opacity:0.7">300 dpi</span>
+      </button>
+      <button class="mode-btn" data-mode="prepress">
+        prepress<br><span style="font-size:0.65rem;opacity:0.7">300 dpi hi-fi</span>
+      </button>
+    </div>
+    <div class="info-panel">
+      <div class="info-item">
+        <div class="info-key">image resolution</div>
+        <div class="info-val" id="info-dpi">150 dpi</div>
+      </div>
+      <div class="info-item">
+        <div class="info-key">font subsetting</div>
+        <div class="info-val" id="info-fonts">yes</div>
+      </div>
+      <div class="info-item">
+        <div class="info-key">downsample method</div>
+        <div class="info-val" id="info-ds">bicubic</div>
+      </div>
+      <div class="info-item">
+        <div class="info-key">color conversion</div>
+        <div class="info-val" id="info-color">RGB</div>
+      </div>
+    </div>
+  </div>
+
+  <button id="compress-btn" disabled>Compress →</button>
+
+  <div class="error-box" id="error-box"></div>
+
+  <div id="progress-section">
+    <div class="progress-header">
+      <span class="progress-label" id="progress-label">initializing…</span>
+      <span class="progress-pct" id="progress-pct">0%</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="progress-detail" id="progress-detail"></div>
+    <div class="wasm-notice" id="wasm-notice" style="display:none">
+      <strong>first run:</strong> downloading ghostscript (~18 MB).
+      cached after this — future compressions start instantly.
+    </div>
+  </div>
+
+  <div id="result-section">
+    <div class="stats-row">
+      <div class="stat"><div class="stat-label">original</div><div class="stat-val" id="r-orig">—</div></div>
+      <div class="stat"><div class="stat-label">compressed</div><div class="stat-val" id="r-comp">—</div></div>
+      <div class="stat"><div class="stat-label">saved</div><div class="stat-val" id="r-saved">—</div></div>
+    </div>
+    <button id="dl-btn">↓ &nbsp;download compressed pdf</button>
+    <p class="note">text remains fully selectable and searchable. ghostscript handles font subsetting, bicubic image downsampling, and stream compression — the same pipeline as ilovepdf.</p>
+  </div>
+
+</main>
+
+<script>
+// ── mode definitions ──────────────────────────────────────────
+const MODES = {
+  screen: {
+    label: '72 dpi', fonts: 'yes', ds: 'bicubic', color: 'RGB',
+    args: [
+      '-dPDFSETTINGS=/screen',
+      '-dColorImageDownsampleType=/Bicubic',
+      '-dGrayImageDownsampleType=/Bicubic',
+    ]
+  },
+  web: {
+    label: '96 dpi', fonts: 'yes', ds: 'bicubic', color: 'RGB',
+    // custom: base on screen preset, override dpi to 96
+    args: [
+      '-dPDFSETTINGS=/screen',
+      '-dDownsampleColorImages=true',
+      '-dColorImageResolution=96',
+      '-dDownsampleGrayImages=true',
+      '-dGrayImageResolution=96',
+      '-dDownsampleMonoImages=true',
+      '-dMonoImageResolution=96',
+      '-dColorImageDownsampleType=/Bicubic',
+      '-dGrayImageDownsampleType=/Bicubic',
+      '-dSubsetFonts=true',
+      '-dCompressFonts=true',
+    ]
+  },
+  ebook: {
+    label: '150 dpi', fonts: 'yes', ds: 'bicubic', color: 'RGB',
+    args: [
+      '-dPDFSETTINGS=/ebook',
+      '-dColorImageDownsampleType=/Bicubic',
+      '-dGrayImageDownsampleType=/Bicubic',
+    ]
+  },
+  printer: {
+    label: '300 dpi', fonts: 'yes', ds: 'bicubic', color: 'RGB',
+    args: ['-dPDFSETTINGS=/printer']
+  },
+  prepress: {
+    label: '300 dpi', fonts: 'embed all', ds: 'bicubic', color: 'preserve',
+    args: ['-dPDFSETTINGS=/prepress']
+  },
+};
+
+const CDN = 'https://cdn.jsdelivr.net/npm/@jspawn/ghostscript-wasm@0.0.2';
+
+let pdfFile = null, outBytes = null, currentMode = 'ebook';
+let worker = null;
+
+// ── worker blob ───────────────────────────────────────────────
+// The worker is defined inline as a blob URL so the whole tool
+// stays a single HTML file with no external worker script.
+const WORKER_SRC = `
+const CDN = '${CDN}';
+let gs = null;
+
+async function initGS(onProgress) {
+  if (gs) return gs;
+  onProgress({ type: 'status', label: 'loading ghostscript…', pct: 5, detail: '' });
+
+  // dynamic import inside worker
+  const mod = await import(CDN + '/gs.mjs');
+  const initGhostscript = mod.default;
+
+  gs = await initGhostscript({ locateFile: f => CDN + '/' + f });
+  return gs;
+}
+
+self.onmessage = async (e) => {
+  const { inputBytes, args, fileName } = e.data;
+
+  function post(msg) { self.postMessage(msg); }
+
+  try {
+    // ── phase 1: init (5–20%) ──────────────────────────────
+    const inst = await initGS(post);
+
+    post({ type: 'status', label: 'writing input…', pct: 22, detail: fileName });
+
+    inst.FS.writeFile('/input.pdf', new Uint8Array(inputBytes));
+
+    // ── phase 2: compression ──────────────────────────────
+    // GS is synchronous — we simulate page progress by hooking
+    // print/printErr which GS calls per page when not -dQUIET.
+    // We replace -dQUIET with -dNOPAUSE so GS logs page numbers.
+    let pagesDone = 0;
+    const origPrint = inst.print || (() => {});
+    const origErr   = inst.printErr || (() => {});
+
+    // Patch the module's print functions to intercept page output.
+    // GS emits "Page N" to stdout for each processed page.
+    inst.print = (text) => {
+      origPrint(text);
+      const m = text.match(/Page\\s+(\\d+)/i);
+      if (m) {
+        pagesDone = parseInt(m[1]);
+        post({ type: 'page', page: pagesDone });
+      }
+    };
+    inst.printErr = (text) => {
+      origErr(text);
+    };
+
+    post({ type: 'status', label: 'compressing…', pct: 28, detail: 'ghostscript running' });
+
+    inst.callMain(args);
+
+    // ── phase 3: read output ──────────────────────────────
+    post({ type: 'status', label: 'reading output…', pct: 92, detail: '' });
+
+    const out = inst.FS.readFile('/output.pdf');
+
+    try { inst.FS.unlink('/input.pdf'); } catch(e) {}
+    try { inst.FS.unlink('/output.pdf'); } catch(e) {}
+
+    post({ type: 'done', outputBytes: out.buffer, pages: pagesDone });
+
+  } catch(err) {
+    post({ type: 'error', message: err.message || String(err) });
+  }
+};
+`;
+
+function makeWorker() {
+  const blob = new Blob([WORKER_SRC], { type: 'application/javascript' });
+  return new Worker(URL.createObjectURL(blob), { type: 'module' });
+}
+
+// ── DOM refs ──────────────────────────────────────────────────
+const dropZone    = document.getElementById('drop-zone');
+const fileInput   = document.getElementById('file-input');
+const fileCard    = document.getElementById('file-card');
+const fcNameEl    = document.getElementById('fc-name');
+const fcSizeEl    = document.getElementById('fc-size');
+const rmBtn       = document.getElementById('rm-btn');
+const ctrlSec     = document.getElementById('controls-section');
+const modeBtns    = document.querySelectorAll('.mode-btn');
+const compressBtn = document.getElementById('compress-btn');
+const progSec     = document.getElementById('progress-section');
+const progFill    = document.getElementById('progress-fill');
+const progLabel   = document.getElementById('progress-label');
+const progPct     = document.getElementById('progress-pct');
+const progDetail  = document.getElementById('progress-detail');
+const wasmNotice  = document.getElementById('wasm-notice');
+const resultSec   = document.getElementById('result-section');
+const errorBox    = document.getElementById('error-box');
+const rOrig       = document.getElementById('r-orig');
+const rComp       = document.getElementById('r-comp');
+const rSaved      = document.getElementById('r-saved');
+const dlBtn       = document.getElementById('dl-btn');
+
+function fmt(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(2) + ' MB';
+}
+
+function setProgress(pct, label, detail) {
+  progFill.classList.remove('indeterminate');
+  progFill.style.width = pct + '%';
+  progPct.textContent = Math.round(pct) + '%';
+  if (label)  progLabel.textContent = label;
+  if (detail !== undefined) progDetail.textContent = detail;
+}
+
+function updateModeInfo(mode) {
+  const m = MODES[mode];
+  document.getElementById('info-dpi').textContent   = m.label;
+  document.getElementById('info-fonts').textContent = m.fonts;
+  document.getElementById('info-ds').textContent    = m.ds;
+  document.getElementById('info-color').textContent = m.color;
+}
+updateModeInfo('ebook');
+
+// ── check if GS wasm cached ───────────────────────────────────
+async function isGsCached() {
+  try {
+    const cache = await caches.open('gs-wasm-v1');
+    return !!(await cache.match(CDN + '/gs.wasm'));
+  } catch(e) { return false; }
+}
+
+// ── drop / select ─────────────────────────────────────────────
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type === 'application/pdf') loadFile(f);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+function loadFile(f) {
+  pdfFile = f; outBytes = null;
+  fcNameEl.textContent = f.name;
+  fcSizeEl.textContent = fmt(f.size);
+  fileCard.classList.add('show');
+  ctrlSec.classList.add('show');
+  compressBtn.disabled = false;
+  resultSec.classList.remove('show');
+  progSec.classList.remove('show');
+  errorBox.classList.remove('show');
+}
+
+rmBtn.addEventListener('click', () => {
+  if (worker) { worker.terminate(); worker = null; }
+  pdfFile = null; outBytes = null; fileInput.value = '';
+  fileCard.classList.remove('show');
+  ctrlSec.classList.remove('show');
+  resultSec.classList.remove('show');
+  progSec.classList.remove('show');
+  errorBox.classList.remove('show');
+  compressBtn.disabled = true;
+});
+
+modeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    modeBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = btn.dataset.mode;
+    updateModeInfo(currentMode);
+  });
+});
+
+// ── compress ──────────────────────────────────────────────────
+compressBtn.addEventListener('click', run);
+
+async function run() {
+  if (!pdfFile) return;
+  if (worker) { worker.terminate(); worker = null; }
+
+  compressBtn.disabled = true;
+  resultSec.classList.remove('show');
+  errorBox.classList.remove('show');
+  progSec.classList.add('show');
+  wasmNotice.style.display = 'none';
+
+  setProgress(2, 'starting…', '');
+
+  // show wasm download notice if not cached
+  const cached = await isGsCached();
+  if (!cached) wasmNotice.style.display = 'block';
+
+  const mode = MODES[currentMode];
+  const args = [
+    '-sDEVICE=pdfwrite',
+    '-dCompatibilityLevel=1.4',
+    ...mode.args,
+    '-dNOPAUSE',
+    '-dBATCH',
+    // no -dQUIET so GS emits "Page N" lines we can intercept
+    '-sOutputFile=/output.pdf',
+    '/input.pdf'
+  ];
+
+  const inputBuf = await pdfFile.arrayBuffer();
+
+  // time-based progress estimator while GS runs (28% → 90%)
+  // kicks in once compression starts, gives user feedback even
+  // when GS doesn't emit page signals (e.g. text-only PDFs)
+  let timerStart = null, timerInterval = null;
+  let lastPct = 28;
+  let pagesTotal = 0;
+
+  function startTimer() {
+    timerStart = Date.now();
+    // estimate: ~1s per MB, min 3s. clamp so we never reach 90 early.
+    const estMs = Math.max(3000, (pdfFile.size / 1048576) * 1000);
+    timerInterval = setInterval(() => {
+      const elapsed = Date.now() - timerStart;
+      const timePct = Math.min(0.98, elapsed / estMs);
+      // interpolate 28 → 88 based on time
+      const estimated = 28 + timePct * 60;
+      if (estimated > lastPct) {
+        lastPct = estimated;
+        setProgress(lastPct, 'compressing…', progDetail.textContent);
+      }
+    }, 300);
+  }
+
+  function stopTimer() {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  }
+
+  worker = makeWorker();
+
+  worker.onmessage = (e) => {
+    const msg = e.data;
+
+    if (msg.type === 'status') {
+      wasmNotice.style.display = 'none';
+      setProgress(msg.pct, msg.label, msg.detail);
+      if (msg.pct >= 28 && !timerStart) startTimer();
+    }
+
+    else if (msg.type === 'page') {
+      const p = msg.page;
+      if (p > pagesTotal) pagesTotal = p;
+      progDetail.textContent = `page ${p} processed`;
+      // page-based progress between 28–88, caps at known count
+      const pagePct = Math.min(88, 28 + (p / Math.max(p, 1)) * 40);
+      if (pagePct > lastPct) {
+        lastPct = pagePct;
+        progFill.style.width = lastPct + '%';
+        progPct.textContent = Math.round(lastPct) + '%';
+      }
+    }
+
+    else if (msg.type === 'done') {
+      stopTimer();
+      wasmNotice.style.display = 'none';
+
+      // cache gs.wasm for next time
+      try {
+        caches.open('gs-wasm-v1').then(c => c.add(CDN + '/gs.wasm'));
+      } catch(e) {}
+
+      setProgress(100, 'done', '');
+      outBytes = new Uint8Array(msg.outputBytes);
+
+      const orig = pdfFile.size;
+      const comp = outBytes.byteLength;
+      const pct  = Math.round((1 - comp / orig) * 100);
+
+      rOrig.textContent  = fmt(orig);
+      rComp.textContent  = fmt(comp);
+      rSaved.textContent = (pct > 0 ? '−' : pct < 0 ? '+' : '') + Math.abs(pct) + '%';
+      rSaved.className   = 'stat-val' + (pct >= 5 ? ' good' : pct < 0 ? ' bad' : '');
+
+      setTimeout(() => {
+        progSec.classList.remove('show');
+        resultSec.classList.add('show');
+        compressBtn.disabled = false;
+        worker = null;
+      }, 400);
+    }
+
+    else if (msg.type === 'error') {
+      stopTimer();
+      wasmNotice.style.display = 'none';
+      progSec.classList.remove('show');
+      errorBox.textContent = 'error: ' + msg.message;
+      errorBox.classList.add('show');
+      compressBtn.disabled = false;
+      worker = null;
+    }
+  };
+
+  worker.onerror = (e) => {
+    stopTimer();
+    wasmNotice.style.display = 'none';
+    progSec.classList.remove('show');
+    errorBox.textContent = 'worker error: ' + e.message;
+    errorBox.classList.add('show');
+    compressBtn.disabled = false;
+    worker = null;
+  };
+
+  worker.postMessage({ inputBytes: inputBuf, args, fileName: pdfFile.name }, [inputBuf]);
+}
+
+// ── download ──────────────────────────────────────────────────
+dlBtn.addEventListener('click', () => {
+  if (!outBytes) return;
+  const blob = new Blob([outBytes], { type: 'application/pdf' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = pdfFile.name.replace(/\.pdf$/i, '') + '_compressed.pdf';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+});
+</script>
+</body>
+</html>
