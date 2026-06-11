@@ -8,7 +8,9 @@ const PRESET: Record<string, string> = { light: '/printer', balanced: '/ebook', 
 function buildArgs(level: string, dpi: number): string[] {
   return [
     '-sDEVICE=pdfwrite',
-    '-dCompatibilityLevel=1.4',
+    // 1.5+ enables compressed object/xref streams — 1.4 re-expands the file
+    // structure and can make already-optimized PDFs larger.
+    '-dCompatibilityLevel=1.5',
     `-dPDFSETTINGS=${PRESET[level] ?? '/ebook'}`,
     '-dDownsampleColorImages=true',
     `-dColorImageResolution=${dpi}`,
@@ -16,6 +18,7 @@ function buildArgs(level: string, dpi: number): string[] {
     `-dGrayImageResolution=${dpi}`,
     '-dColorImageDownsampleType=/Bicubic',
     '-dGrayImageDownsampleType=/Bicubic',
+    '-dDetectDuplicateImages=true',
     '-dSubsetFonts=true',
     '-dCompressFonts=true',
     '-dNOPAUSE',
@@ -55,13 +58,24 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
       } else if (msg.type === 'done') {
         cleanup();
         onProgress?.(1);
-        const blob = bytesToBlob(new Uint8Array(msg.out), 'application/pdf');
+        const out = bytesToBlob(new Uint8Array(msg.out), 'application/pdf');
         const baseName = file.name.replace(/\.pdf$/i, '');
-        const delta = file.size > 0 ? Math.round((1 - blob.size / file.size) * 100) : 0;
+        // Already-optimized PDFs can come back larger — never hand back a
+        // bigger file; keep the original instead.
+        if (file.size > 0 && out.size >= file.size) {
+          resolve({
+            blob: file,
+            name: `${baseName}-min.pdf`,
+            meta: `already optimized · ${formatSize(file.size)} · original kept`,
+            cat: 'pdf'
+          });
+          return;
+        }
+        const delta = file.size > 0 ? Math.round((1 - out.size / file.size) * 100) : 0;
         resolve({
-          blob,
+          blob: out,
           name: `${baseName}-min.pdf`,
-          meta: `${pct(delta)} · ${formatSize(blob.size)} · text preserved`,
+          meta: `${pct(delta)} · ${formatSize(out.size)} · text preserved`,
           cat: 'pdf'
         });
       } else if (msg.type === 'error') {
