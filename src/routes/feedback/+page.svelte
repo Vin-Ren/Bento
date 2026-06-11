@@ -160,7 +160,9 @@
               </div>
               <div class="fb-ttl">{it.title}</div>
               <div class="fb-desc">{it.description}</div>
-              <div class="fb-meta">{it.author} · {new Date(it.createdAt).toLocaleDateString()}</div>
+              <div class="fb-meta">
+                {it.author} · {new Date(it.createdAt).toLocaleDateString('en-GB')}
+              </div>
             </div>
             <div class="fb-status {it.status}">
               <span class="dot"></span>{STATUS_LABEL[it.status]}
