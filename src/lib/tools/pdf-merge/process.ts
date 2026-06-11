@@ -1,0 +1,36 @@
+// pdf-merge — real client-side merge via pdf-lib (per reference/pdf_merger.html).
+import { PDFDocument } from 'pdf-lib';
+import type { ProcessFn } from '../types';
+import { formatSize } from '$lib/utils/formatSize';
+import { bytesToBlob } from '../_shared/blob';
+
+export const process: ProcessFn = async ({ files }, { onProgress }) => {
+  if (files.length < 2) throw new Error('Add at least two PDFs to merge.');
+
+  const merged = await PDFDocument.create();
+  for (let i = 0; i < files.length; i++) {
+    onProgress?.((i / files.length) * 0.9, `Merging ${i + 1} of ${files.length}…`);
+    const bytes = await files[i].arrayBuffer();
+    let src: PDFDocument;
+    try {
+      src = await PDFDocument.load(bytes);
+    } catch {
+      throw new Error(`Could not read "${files[i].name}" — is it a valid, unencrypted PDF?`);
+    }
+    const pages = await merged.copyPages(src, src.getPageIndices());
+    pages.forEach((p) => merged.addPage(p));
+  }
+
+  onProgress?.(0.95, 'Saving…');
+  const out = await merged.save();
+  onProgress?.(1);
+  const blob = bytesToBlob(out, 'application/pdf');
+  return {
+    blob,
+    name: 'merged.pdf',
+    meta: `${merged.getPageCount()} pages · ${formatSize(blob.size)}`,
+    cat: 'pdf'
+  };
+};
+
+export default process;

@@ -1,0 +1,9 @@
+build/
+.svelte-kit/
+package/
+pnpm-lock.yaml
+reference/
+static/fonts/
+static/gs/
+build/
+.svelte-kit/

@@ -1,0 +1,64 @@
+<script lang="ts">
+  import '../app.css';
+  // Self-hosted IBM Plex (no Google <link>) — keeps the "nothing leaves the origin" story.
+  import '@fontsource/ibm-plex-sans/300.css';
+  import '@fontsource/ibm-plex-sans/400.css';
+  import '@fontsource/ibm-plex-sans/500.css';
+  import '@fontsource/ibm-plex-mono/400.css';
+  import '@fontsource/ibm-plex-mono/500.css';
+  import '@fontsource/ibm-plex-mono/600.css';
+
+  import { page } from '$app/stores';
+  import { afterNavigate } from '$app/navigation';
+  import { REPO_URL, PORTFOLIO_URL } from '$lib/config';
+  import Header from '$lib/components/Header.svelte';
+  import BenchDrawer from '$lib/components/BenchDrawer.svelte';
+  import { bench } from '$lib/bench/store.svelte';
+
+  let { children } = $props();
+
+  const path = $derived($page.url.pathname);
+  const atFeedback = $derived(path.endsWith('/feedback'));
+  const inWork = $derived(path.includes('/t/') || atFeedback);
+
+  // a11y (§R5): move focus to the panel/landing heading on client navigation.
+  afterNavigate(() => {
+    const h = document.querySelector<HTMLElement>('[data-focus-target]');
+    h?.focus();
+  });
+
+  // Escape-to-home / close bench (the prototype's global key handler).
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key !== 'Escape') return;
+    if (bench.drawerOpen) return; // BenchDrawer handles its own Escape
+    const tag = document.activeElement?.tagName;
+    if (tag && ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+      (document.activeElement as HTMLElement).blur();
+    }
+  }
+</script>
+
+<svelte:window onkeydown={onKeydown} />
+
+<!-- Locked tweak defaults (dev Tweaks panel dropped): density balanced,
+     index numbers on, mono category labels on. -->
+<div class="tb-shell" data-density="balanced" style="--show-index:1">
+  <div class="tb-stage {inWork ? 'is-work' : 'is-launch'}">
+    <Header {inWork} {atFeedback} />
+
+    {@render children()}
+
+    <footer class="tb-footer">
+      <span class="tb-foot-mark">Bento<span class="dot">.</span></span>
+      <span class="tb-foot-note mono">
+        a personal bench of file tools — everything runs in your browser, nothing is uploaded
+      </span>
+      <span class="tb-foot-links" style="display:flex;gap:16px">
+        <a class="tb-foot-link" href={PORTFOLIO_URL} target="_blank" rel="noopener">portfolio ↗</a>
+        <a class="tb-foot-link" href={REPO_URL} target="_blank" rel="noopener">source ↗</a>
+      </span>
+    </footer>
+  </div>
+
+  <BenchDrawer />
+</div>
