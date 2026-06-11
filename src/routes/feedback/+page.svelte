@@ -33,7 +33,7 @@
     loading = true;
     loadError = null;
     try {
-      const res = await feedback.list('all');
+      const res = await feedback.listGlobal('all');
       items = res.items;
     } catch (e) {
       loadError = e instanceof Error ? e.message : 'Could not reach the feedback service.';
