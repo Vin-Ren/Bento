@@ -36,5 +36,9 @@ export const TARGET_OPTIONS: TargetOption[] = [
 ];
 
 export function targetLabel(v: string): string {
-  return (TARGET_OPTIONS.find((o) => o.value === v) ?? { label: 'General' }).label;
+  const hit = TARGET_OPTIONS.find((o) => o.value === v);
+  if (hit) return hit.label;
+  // Unknown target (e.g. another app's slug like 'splice') — title-case it
+  // rather than mislabelling everything as 'General'.
+  return v ? v.charAt(0).toUpperCase() + v.slice(1) : 'General';
 }

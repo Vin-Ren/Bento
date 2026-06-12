@@ -1,6 +1,6 @@
 <script lang="ts">
   import { base } from '$app/paths';
-  import { CATS } from '$lib/tools';
+  import { CATS, loadTool } from '$lib/tools';
   import type { ToolSpec } from '$lib/tools/types';
 
   let {
@@ -18,6 +18,16 @@
   const cat = $derived(CATS[tool.cat]);
   const href = $derived(tool.external ?? `${base}/t/${tool.id}`);
   const external = $derived(!!tool.external);
+
+  // Warm the tool's lazy chunk on intent so opening it is instant.
+  function prefetch() {
+    if (!external) loadTool(tool.id).catch(() => {});
+  }
+
+  function hover() {
+    onHover(index);
+    prefetch();
+  }
 </script>
 
 <a
@@ -28,7 +38,8 @@
   target={external ? '_blank' : undefined}
   rel={external ? 'noopener' : undefined}
   data-tool={tool.id}
-  onmouseenter={() => onHover(index)}
+  onmouseenter={hover}
+  onfocus={prefetch}
 >
   <div class="cell-top">
     <span class="cell-kicker">{cat.label}</span>
