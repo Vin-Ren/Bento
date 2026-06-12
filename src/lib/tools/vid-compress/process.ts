@@ -1,0 +1,51 @@
+import type { ProcessFn } from '../types';
+import { getFFmpeg, runFFmpeg } from '../_shared/ffmpeg';
+import { formatSize, pct } from '$lib/utils/formatSize';
+
+// Quality preset → x264 CRF (lower = better quality, larger file).
+const CRF: Record<string, number> = { high: 23, balanced: 28, small: 32 };
+
+export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  const crf = CRF[String(values.quality ?? 'balanced')] ?? 28;
+  const resolution = String(values.resolution ?? 'keep');
+  const mute = !!values.mute;
+
+  const ext = (file.name.match(/\.([^.]+)$/)?.[1] ?? 'mp4').toLowerCase();
+  const inName = `input.${ext}`;
+  const outName = 'output.mp4';
+
+  // Load the (possibly large) core first so the bar can show a real stage.
+  onProgress?.(-1, 'Loading engine…');
+  await getFFmpeg();
+
+  onProgress?.(0, 'Compressing…');
+  const data = await runFFmpeg(file, {
+    inName,
+    outName,
+    onProgress: (f) => onProgress?.(f, 'Compressing…'),
+    args: (i, o) => {
+      const a = ['-i', i, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf)];
+      // Cap height without upscaling; keep width even (libx264 needs even dims).
+      if (resolution !== 'keep') a.push('-vf', `scale=-2:'min(${resolution},ih)'`);
+      if (mute) a.push('-an');
+      else a.push('-c:a', 'aac', '-b:a', '128k');
+      // faststart moves the moov atom up front so the result streams/seeks well.
+      a.push('-movflags', '+faststart', o);
+      return a;
+    }
+  });
+  onProgress?.(1);
+
+  // Copy into a fresh ArrayBuffer-backed view (mt core bytes may be shared).
+  const blob = new Blob([new Uint8Array(data)], { type: 'video/mp4' });
+  const base = file.name.replace(/\.[^.]+$/, '');
+  const delta = file.size > 0 ? Math.round((1 - blob.size / file.size) * 100) : 0;
+  return {
+    blob,
+    name: `${base}-min.mp4`,
+    meta: `${pct(delta)} · ${formatSize(blob.size)}`,
+    cat: 'vid'
+  };
+};
+
+export default process;

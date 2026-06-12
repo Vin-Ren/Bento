@@ -35,8 +35,19 @@
   const fileIsPdf = $derived(
     !!file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name))
   );
+  const fileIsVideo = $derived(
+    !!file &&
+      (file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|mkv|avi|ogv)$/i.test(file.name))
+  );
+  const fileIsAudio = $derived(
+    !!file &&
+      !fileIsVideo &&
+      (file.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)$/i.test(file.name))
+  );
   // Multi-file tools (merge) manage their own list - skip the scaffold preview.
-  const filePreviewable = $derived(!spec.multiple && (fileIsImage || fileIsPdf));
+  const filePreviewable = $derived(
+    !spec.multiple && (fileIsImage || fileIsPdf || fileIsVideo || fileIsAudio)
+  );
   const resultIsImage = $derived(result?.cat === 'img');
   const resultIsPdf = $derived(result?.cat === 'pdf');
   const resultIsText = $derived(
@@ -153,6 +164,10 @@
             flipH={liveFlipH}
             flipV={liveFlipV}
           />
+        {:else if fileIsVideo}
+          <MediaPreview blob={file} cat="vid" name={file.name} label="input" />
+        {:else if fileIsAudio}
+          <MediaPreview blob={file} name={file.name} label="input" />
         {:else}
           <MediaPreview blob={file} cat="pdf" name={file.name} label="input" />
         {/if}

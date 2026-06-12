@@ -29,8 +29,18 @@
     cat === 'img' || /\.(png|jpe?g|webp|avif|gif)$/i.test(name) || blob.type.startsWith('image/')
   );
   const isPdf = $derived(cat === 'pdf' || /\.pdf$/i.test(name) || blob.type === 'application/pdf');
+  const isVideo = $derived(
+    cat === 'vid' ||
+      /\.(mp4|webm|mov|m4v|mkv|avi|ogv)$/i.test(name) ||
+      blob.type.startsWith('video/')
+  );
+  const isAudio = $derived(
+    !isVideo &&
+      (/\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)$/i.test(name) || blob.type.startsWith('audio/'))
+  );
 
   let imgUrl = $state<string | null>(null);
+  let mediaUrl = $state<string | null>(null);
   let thumbs = $state<PdfThumb[]>([]);
   let total = $state(0);
   let loading = $state(false);
@@ -49,10 +59,15 @@
     failed = false;
     thumbs = [];
     imgUrl = null;
+    mediaUrl = null;
 
     if (isImage) {
       const u = URL.createObjectURL(b);
       imgUrl = u;
+      urls = [u];
+    } else if (isVideo || isAudio) {
+      const u = URL.createObjectURL(b);
+      mediaUrl = u;
       urls = [u];
     } else if (isPdf) {
       loading = true;
@@ -84,6 +99,11 @@
       <img src={imgUrl} alt={name || 'preview'} style={live ? `transform:${transform}` : ''} />
       <span class="mp-zoom mono">⤢ zoom</span>
     </button>
+  {:else if isVideo && mediaUrl}
+    <!-- svelte-ignore a11y_media_has_caption -->
+    <video class="mp-video" src={mediaUrl} controls playsinline preload="metadata"></video>
+  {:else if isAudio && mediaUrl}
+    <audio class="mp-audio" src={mediaUrl} controls preload="metadata"></audio>
   {:else if isPdf}
     {#if loading}
       <div class="mp-loading mono">rendering preview…</div>
@@ -165,6 +185,19 @@
   }
   .mp-img:hover .mp-zoom {
     opacity: 1;
+  }
+  .mp-video {
+    width: 100%;
+    max-height: 320px;
+    border: 2px solid var(--ink);
+    background: #000;
+    display: block;
+  }
+  .mp-audio {
+    width: 100%;
+    border: 2px solid var(--ink);
+    padding: 10px;
+    background: var(--surface);
   }
   .mp-pages {
     display: flex;

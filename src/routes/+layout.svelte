@@ -10,12 +10,17 @@
 
   import { page } from '$app/stores';
   import { afterNavigate } from '$app/navigation';
+  import { onMount } from 'svelte';
   import { REPO_URL, PORTFOLIO_URL } from '$lib/config';
+  import { bootstrapCOI } from '$lib/coi';
   import Header from '$lib/components/Header.svelte';
   import BenchDrawer from '$lib/components/BenchDrawer.svelte';
   import { bench } from '$lib/bench/store.svelte';
 
   let { children } = $props();
+
+  // Gain cross-origin isolation (for ffmpeg.wasm-mt) once the SW controls us.
+  onMount(bootstrapCOI);
 
   const path = $derived($page.url.pathname);
   const atFeedback = $derived(path.endsWith('/feedback'));

@@ -1,0 +1,79 @@
+// Shared ffmpeg.wasm engine: one lazily-loaded instance, reused across runs.
+//
+// Cores are self-hosted under /ffmpeg/ (vendored, see scripts/vendor-ffmpeg.mjs).
+// We prefer the multi-thread core when the page is cross-origin isolated (see
+// $lib/coi) and fall back to single-thread otherwise — so the tools work on any
+// host, just slower without isolation.
+import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { fetchFile, toBlobURL } from '@ffmpeg/util';
+import type { ProgressFn } from '../types';
+
+let instance: FFmpeg | null = null;
+let loading: Promise<FFmpeg> | null = null;
+
+/** True when the multi-thread core can run (SharedArrayBuffer available). */
+export const ffmpegMultithread = (): boolean =>
+  typeof globalThis !== 'undefined' &&
+  !!(globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated;
+
+async function create(): Promise<FFmpeg> {
+  const mt = ffmpegMultithread();
+  const dir = mt ? 'mt' : 'st';
+  const base = new URL(`${import.meta.env.BASE_URL}ffmpeg/${dir}`, location.origin).href;
+
+  const ff = new FFmpeg();
+  await ff.load({
+    coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
+    wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm'),
+    // The pthread worker only exists in the multi-thread build.
+    ...(mt
+      ? { workerURL: await toBlobURL(`${base}/ffmpeg-core.worker.js`, 'text/javascript') }
+      : {})
+  });
+  return ff;
+}
+
+/** Get the shared FFmpeg instance, loading the core on first use. */
+export function getFFmpeg(): Promise<FFmpeg> {
+  if (instance) return Promise.resolve(instance);
+  if (!loading) loading = create().then((ff) => (instance = ff));
+  return loading;
+}
+
+export interface RunOpts {
+  /** Input filename ffmpeg sees, e.g. "in.mp4". Extension can matter to demuxers. */
+  inName: string;
+  /** Output filename ffmpeg writes, e.g. "out.mp4". */
+  outName: string;
+  /** ffmpeg CLI args (excluding the leading "-i in" / output name — built here). */
+  args: (inName: string, outName: string) => string[];
+  /** Optional total input duration (seconds) so progress can be a real fraction. */
+  onProgress?: ProgressFn;
+}
+
+/**
+ * Transcode `file` with one ffmpeg invocation and return the output bytes.
+ * Cleans up the in-memory FS afterwards so repeated runs don't leak.
+ */
+export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> {
+  const ff = await getFFmpeg();
+  const { inName, outName, args, onProgress } = opts;
+
+  const onProg = ({ progress }: { progress: number }) => {
+    // ffmpeg reports 0..1 (occasionally drifting past 1 near the end).
+    onProgress?.(Math.max(0, Math.min(1, progress)));
+  };
+  if (onProgress) ff.on('progress', onProg);
+
+  try {
+    await ff.writeFile(inName, await fetchFile(file));
+    await ff.exec(args(inName, outName));
+    const data = await ff.readFile(outName);
+    return data as Uint8Array;
+  } finally {
+    if (onProgress) ff.off('progress', onProg);
+    // Best-effort cleanup; ignore "file not found" if exec failed early.
+    await ff.deleteFile(inName).catch(() => {});
+    await ff.deleteFile(outName).catch(() => {});
+  }
+}

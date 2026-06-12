@@ -14,9 +14,10 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "prepare": "node scripts/vendor-gs.mjs && node scripts/vendor-tesseract.mjs && svelte-kit sync || echo ''",
+    "prepare": "node scripts/vendor-gs.mjs && node scripts/vendor-tesseract.mjs && node scripts/vendor-ffmpeg.mjs && svelte-kit sync || echo ''",
     "vendor:gs": "node scripts/vendor-gs.mjs",
     "vendor:tesseract": "node scripts/vendor-tesseract.mjs",
+    "vendor:ffmpeg": "node scripts/vendor-ffmpeg.mjs",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "lint": "prettier --check . && eslint .",
@@ -49,6 +50,10 @@
     "vitest": "^2.1.4"
   },
   "dependencies": {
+    "@ffmpeg/core": "^0.12.10",
+    "@ffmpeg/core-mt": "^0.12.10",
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@ffmpeg/util": "^0.12.2",
     "@fontsource/ibm-plex-mono": "^5.1.0",
     "@fontsource/ibm-plex-sans": "^5.1.0",
     "@imgly/background-removal": "^1.7.0",
