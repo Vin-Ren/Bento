@@ -1,0 +1,48 @@
+# Bento — feature backlog
+
+Deferred features, ranked by value-to-risk. Shipped items live in the README tools
+table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see README
+§ Modular tool system); platform items touch shared infra and need design first.
+
+## Done
+
+- Image to PDF, Rotate PDF, Rotate/Flip Image, Extract Text
+- SVG to Raster, Favicon Set
+
+## Next up (good value, moderate risk)
+
+- **GIF maker** — images → animated GIF. Needs `gifenc` (tiny, pure-JS). Fits the
+  multi-file → file model. Value: medium · Risk: medium (one small dep).
+- **Reorder / delete PDF pages** — pdf-lib + `pdfThumb.ts` for a drag-to-reorder
+  thumbnail grid. High value, but needs a **bespoke Tool.svelte** (the shared
+  ToolScaffold is control-based, not a canvas grid). Value: high · Risk: med-high.
+- **Paste-anywhere intake** — Ctrl+V an image/PDF on the launcher routes to the right
+  tool by MIME. Touches launcher routing. Value: medium · Risk: medium.
+
+## Bigger bets (high value, high risk — design before building)
+
+- **Batch mode** — run one tool over N files, zip the results. Biggest UX multiplier,
+  but changes the `process`/ToolScaffold contract (single-file today). Needs a design
+  pass. Value: high · Risk: high.
+- **OCR** — image/PDF → text (mirrors Extract Text). `tesseract.js` + must **vendor**
+  the ~15 MB English traineddata (à la `scripts/vendor-gs.mjs`) to keep the "no runtime
+  third-party requests" guarantee. Value: high · Risk: high.
+- **QR generator** — high demand, but it's **text-in → image-out**, which breaks the
+  file-drop model; needs a bespoke non-file UI. Value: high · Risk: med-high.
+
+## Platform (lower priority)
+
+- **PWA / offline** — service worker so "nothing is uploaded" holds even offline. Good
+  fit for the privacy pitch. Value: medium · Risk: medium.
+- **Bench persistence** — outputs survive reload via `idb-keyval` (already a dep).
+  Value: medium · Risk: medium.
+- **Recently-used tools** row on the launcher (localStorage). Value: low · Risk: low.
+- **QR reader** — image → decoded text via `jsQR`. Value: low-medium · Risk: low-medium.
+
+## Reconsidered / dropped
+
+- **PDF to Word (.docx)** — real client-side `.docx` reconstruction is a tar pit and
+  every WASM option looks bad. Replaced in spirit by **Extract Text** (shipped) /
+  a future "PDF to Markdown".
+- **Audio (trim, etc.)** — keep the video/audio boundary at SPLICE; don't grow an
+  audio engine inside Bento.

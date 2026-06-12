@@ -49,6 +49,8 @@ processing lib into the landing bundle.
 | Sign PDF                          | pdf-lib                                     | pdf                |
 | Convert / Resize / Compress Image | Canvas API                                  | img                |
 | Rotate / Flip Image               | Canvas API                                  | img                |
+| SVG to Raster                     | Canvas API                                  | png/webp/jpg       |
+| Favicon Set                       | Canvas API + fflate (.ico packer)           | zip                |
 | Remove Background                 | @imgly/background-removal (local inference) | png                |
 | Video Editor                      | external → SPLICE                           | —                  |
 
