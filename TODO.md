@@ -8,6 +8,8 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 
 - Image to PDF, Rotate PDF, Rotate/Flip Image, Extract Text
 - SVG to Raster, Favicon Set
+- OCR Scan (tesseract.js, self-hosted English LSTM; images + PDFs)
+- Featured-tool highlighting (Compress/Merge PDF, Remove Background)
 
 ## Next up (good value, moderate risk)
 
@@ -24,11 +26,18 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 - **Batch mode** — run one tool over N files, zip the results. Biggest UX multiplier,
   but changes the `process`/ToolScaffold contract (single-file today). Needs a design
   pass. Value: high · Risk: high.
-- **OCR** — image/PDF → text (mirrors Extract Text). `tesseract.js` + must **vendor**
-  the ~15 MB English traineddata (à la `scripts/vendor-gs.mjs`) to keep the "no runtime
-  third-party requests" guarantee. Value: high · Risk: high.
 - **QR generator** — high demand, but it's **text-in → image-out**, which breaks the
   file-drop model; needs a bespoke non-file UI. Value: high · Risk: med-high.
+
+## Media (new direction — Bento gets light media tools, SPLICE stays the editor)
+
+- **Compress Video** — drop a video, get a smaller file. Single-purpose, fits the
+  bench model (distinct from SPLICE's editing). Engine: `@ffmpeg/ffmpeg` (wasm, must be
+  self-hosted) or WebCodecs where available. Value: high · Risk: high (large wasm,
+  cross-origin-isolation for threads).
+- **Audio Editor** — trim/gain/fade/convert audio. Closer to SPLICE territory, so decide
+  the boundary: a small in-Bento clip editor vs. routing to SPLICE. Engine: WebAudio +
+  an encoder (e.g. `mediabunny`/lamejs). Value: medium-high · Risk: high.
 
 ## Platform (lower priority)
 

@@ -13,7 +13,9 @@ as an external tile.
 - **SvelteKit 2 + Svelte 5 (runes) + TypeScript (strict)** on `adapter-static` → deploys to
   any static host (Cloudflare Pages, Vercel). No server, no DB.
 - Processing libs, lazy-loaded per tool: `pdf-lib`, `pdfjs-dist`, `@jspawn/ghostscript-wasm`
-  (Web Worker), `@imgly/background-removal`, Canvas API, `fflate` (zip), `idb-keyval`.
+  (Web Worker), `@imgly/background-removal`, `tesseract.js` (OCR), Canvas API, `fflate`
+  (zip), `idb-keyval`. Ghostscript and tesseract are **self-hosted** under `static/`
+  (vendored on install) — no third-party requests at runtime.
 - Self-hosted IBM Plex fonts. No third-party requests at runtime.
 
 ## Modular tool system
@@ -46,6 +48,7 @@ processing lib into the landing bundle.
 | PDF to Image                      | pdfjs-dist                                  | png/jpg/webp (zip) |
 | Image to PDF                      | pdf-lib                                     | pdf                |
 | Extract Text                      | pdfjs-dist                                  | txt                |
+| OCR Scan                          | tesseract.js (self-hosted, English LSTM)    | txt                |
 | Sign PDF                          | pdf-lib                                     | pdf                |
 | Convert / Resize / Compress Image | Canvas API                                  | img                |
 | Rotate / Flip Image               | Canvas API                                  | img                |
@@ -57,7 +60,9 @@ processing lib into the landing bundle.
 ## Develop
 
 ```sh
-pnpm install      # vendors ghostscript-wasm into static/gs/ via scripts/vendor-gs.mjs
+pnpm install      # vendors ghostscript-wasm → static/gs/ and tesseract.js → static/tesseract/
+                  # (scripts/vendor-gs.mjs + vendor-tesseract.mjs; the latter downloads the
+                  #  ~11 MB English OCR model on first install)
 pnpm dev
 pnpm check        # svelte-check (types)
 pnpm lint         # prettier + eslint
