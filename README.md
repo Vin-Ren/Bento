@@ -42,9 +42,13 @@ processing lib into the landing bundle.
 | Merge PDF                         | pdf-lib                                     | pdf                |
 | Split PDF                         | pdf-lib + fflate                            | zip                |
 | Compress PDF                      | ghostscript-wasm (worker, text preserved)   | pdf                |
+| Rotate PDF                        | pdf-lib                                     | pdf                |
 | PDF to Image                      | pdfjs-dist                                  | png/jpg/webp (zip) |
+| Image to PDF                      | pdf-lib                                     | pdf                |
+| Extract Text                      | pdfjs-dist                                  | txt                |
 | Sign PDF                          | pdf-lib                                     | pdf                |
 | Convert / Resize / Compress Image | Canvas API                                  | img                |
+| Rotate / Flip Image               | Canvas API                                  | img                |
 | Remove Background                 | @imgly/background-removal (local inference) | png                |
 | Video Editor                      | external → SPLICE                           | —                  |
 
