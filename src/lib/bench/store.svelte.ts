@@ -1,4 +1,4 @@
-// "The Bench" — a rune-based store (Svelte 5) that captures every output you
+// "The Bench" - a rune-based store (Svelte 5) that captures every output you
 // create and lets you pipe a result straight into the next compatible tool.
 //
 // Persistence (§R3): metadata in sessionStorage (strings, ~5MB cap), the actual
@@ -59,7 +59,7 @@ class BenchStore {
     try {
       sessionStorage.setItem(KEY, JSON.stringify(this.items));
     } catch {
-      /* quota — metadata only, unlikely */
+      /* quota - metadata only, unlikely */
     }
   }
 
@@ -103,7 +103,7 @@ class BenchStore {
         await putBlob(id, item.blob);
         it.hasBlob = true;
       } catch {
-        /* IDB unavailable — keep metadata only */
+        /* IDB unavailable - keep metadata only */
       }
     }
     // newest first, capped; evict overflow Blobs from IDB too.

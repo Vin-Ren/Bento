@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Full-bleed background so platform masks (circle/rounded-rect) never clip
+       transparent corners; the mark sits inside the 80% maskable safe zone. -->
+  <rect width="512" height="512" fill="#f4f2ee" />
+  <g stroke="#1a1a1a" stroke-width="22" fill="none">
+    <rect x="128" y="128" width="256" height="256" />
+    <line x1="128" y1="256" x2="384" y2="256" />
+    <line x1="256" y1="128" x2="256" y2="384" />
+  </g>
+</svg>

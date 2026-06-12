@@ -16,7 +16,7 @@
   let initialFile = $state<File | null>(null);
   let feedbackOpen = $state(false);
 
-  // Re-run on every tool change — the /t/[toolId] page component is reused
+  // Re-run on every tool change - the /t/[toolId] page component is reused
   // across params, so this can't live in onMount (chaining merge → compress
   // would otherwise keep the previous tool's UI). untrack the bench read so
   // consuming the pending file doesn't re-trigger the effect.
@@ -40,7 +40,7 @@
 </script>
 
 <svelte:head>
-  <title>{spec ? `${spec.name} — Bento` : 'Bento'}</title>
+  <title>{spec ? `${spec.name} - Bento` : 'Bento'}</title>
 </svelte:head>
 
 <div class="panel">

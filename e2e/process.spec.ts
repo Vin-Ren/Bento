@@ -11,7 +11,7 @@ test.describe('processing (client-side, no upload)', () => {
       .setInputFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: tinyPng() });
     await expect(page.locator('.file-chip')).toBeVisible();
 
-    // Convert to JPG — headless Chromium can't always encode WebP/AVIF (the default).
+    // Convert to JPG - headless Chromium can't always encode WebP/AVIF (the default).
     await page.getByRole('button', { name: 'JPG', exact: true }).click();
     await page.getByRole('button', { name: 'Convert', exact: true }).click();
 

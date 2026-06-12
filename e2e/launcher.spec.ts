@@ -25,7 +25,7 @@ test.describe('launcher', () => {
 
   test('category filter narrows to one type', async ({ page }) => {
     await page.goto('/');
-    // toPass re-runs the click until it sticks — guards against the first-click
+    // toPass re-runs the click until it sticks - guards against the first-click
     // landing before Svelte hydration has wired the chip's handler.
     await expect(async () => {
       await page.getByRole('button', { name: 'image', exact: true }).click();

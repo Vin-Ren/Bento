@@ -7,7 +7,7 @@ export function catFromName(name: string): Cat | null {
   if (ext === 'pdf') return 'pdf';
   if (['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif'].includes(ext)) return 'img';
   if (['mp4', 'mov', 'mkv', 'webm', 'm4v'].includes(ext)) return 'vid';
-  return null; // zips, archives — not a single re-feedable file
+  return null; // zips, archives - not a single re-feedable file
 }
 
 /** Pull a trailing size token ("1.2 MB", "184 KB") out of a meta string → bytes. */

@@ -10,7 +10,7 @@ export const entries: EntryGenerator = () => ROUTABLE_IDS.map((toolId) => ({ too
 export function load({ params }: { params: { toolId: string } }) {
   const spec = SPEC_BY_ID[params.toolId];
   if (!spec || spec.external) error(404, 'No such tool');
-  // Return only the id — the spec carries functions (note/derive) that aren't
+  // Return only the id - the spec carries functions (note/derive) that aren't
   // serializable across the load boundary; the page reads it from SPEC_BY_ID.
   return { toolId: params.toolId };
 }

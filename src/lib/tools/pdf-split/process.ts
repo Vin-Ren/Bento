@@ -9,7 +9,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   try {
     src = await PDFDocument.load(bytes);
   } catch {
-    throw new Error('Could not read this PDF — is it valid and unencrypted?');
+    throw new Error('Could not read this PDF - is it valid and unencrypted?');
   }
   const total = src.getPageCount();
   const base = file.name.replace(/\.pdf$/i, '');

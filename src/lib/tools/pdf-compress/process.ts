@@ -8,7 +8,7 @@ const PRESET: Record<string, string> = { light: '/printer', balanced: '/ebook', 
 function buildArgs(level: string, dpi: number): string[] {
   return [
     '-sDEVICE=pdfwrite',
-    // 1.5+ enables compressed object/xref streams — 1.4 re-expands the file
+    // 1.5+ enables compressed object/xref streams - 1.4 re-expands the file
     // structure and can make already-optimized PDFs larger.
     '-dCompatibilityLevel=1.5',
     `-dPDFSETTINGS=${PRESET[level] ?? '/ebook'}`,
@@ -60,7 +60,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
         onProgress?.(1);
         const out = bytesToBlob(new Uint8Array(msg.out), 'application/pdf');
         const baseName = file.name.replace(/\.pdf$/i, '');
-        // Already-optimized PDFs can come back larger — never hand back a
+        // Already-optimized PDFs can come back larger - never hand back a
         // bigger file; keep the original instead.
         if (file.size > 0 && out.size >= file.size) {
           resolve({

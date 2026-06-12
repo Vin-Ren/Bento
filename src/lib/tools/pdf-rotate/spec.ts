@@ -1,11 +1,11 @@
-// TYPES ONLY (§R4) — no processing imports here.
+// TYPES ONLY (§R4) - no processing imports here.
 import type { ToolSpec } from '../types';
 
 export const spec: ToolSpec = {
   id: 'pdf-rotate',
   cat: 'pdf',
   name: 'Rotate PDF',
-  desc: 'Turn pages 90°, 180° or 270° — all or a range.',
+  desc: 'Turn pages 90°, 180° or 270° - all or a range.',
   accepts: ['pdf'],
   produces: 'pdf',
   accept: '.pdf,application/pdf',

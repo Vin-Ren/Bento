@@ -1,4 +1,4 @@
-// pdf-rotate — rotate all pages (or a subset) by a multiple of 90° via pdf-lib.
+// pdf-rotate - rotate all pages (or a subset) by a multiple of 90° via pdf-lib.
 // Rotation is additive to each page's existing rotation, so re-running compounds.
 import { PDFDocument, degrees } from 'pdf-lib';
 import type { ProcessFn } from '../types';
@@ -15,7 +15,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   try {
     pdf = await PDFDocument.load(await file.arrayBuffer());
   } catch {
-    throw new Error('Could not read this PDF — is it valid and unencrypted?');
+    throw new Error('Could not read this PDF - is it valid and unencrypted?');
   }
 
   const pages = pdf.getPages();

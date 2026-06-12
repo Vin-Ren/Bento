@@ -95,7 +95,7 @@
       <button class="bench-close" onclick={() => bench.setOpen(false)} title="Close">×</button>
     </div>
   </div>
-  <p class="bench-sub mono">Every output lands here — send one straight into the next tool.</p>
+  <p class="bench-sub mono">Every output lands here - send one straight into the next tool.</p>
   <p class="bench-nb mono">items are kept for this tab only and will clear when you close it.</p>
 
   {#if items.length === 0}

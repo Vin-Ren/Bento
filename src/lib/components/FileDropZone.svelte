@@ -41,7 +41,7 @@
       const blob = await res.blob();
       onAdd([new File([blob], s.name, { type: blob.type })]);
     } catch {
-      /* sample fetch failed — silently ignore, user can drop their own */
+      /* sample fetch failed - silently ignore, user can drop their own */
     } finally {
       loadingSample = false;
     }

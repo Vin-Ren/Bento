@@ -7,13 +7,23 @@
     blob,
     cat = null,
     name = '',
-    label
+    label,
+    spin = 0,
+    flipH = false,
+    flipV = false
   }: {
     blob: Blob;
     cat?: Cat | null | 'archive';
     name?: string;
     label?: string;
+    /** Live orientation preview (degrees). Non-zero uses a square envelope. */
+    spin?: number;
+    flipH?: boolean;
+    flipV?: boolean;
   } = $props();
+
+  const live = $derived(spin !== 0 || flipH || flipV);
+  const transform = $derived(`rotate(${spin}deg) scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`);
 
   const isImage = $derived(
     cat === 'img' || /\.(png|jpe?g|webp|avif|gif)$/i.test(name) || blob.type.startsWith('image/')
@@ -67,10 +77,11 @@
   {#if isImage && imgUrl}
     <button
       class="mp-img ph checker"
+      class:live
       onclick={() => zoom(imgUrl!)}
       aria-label="Zoom {name || 'image'}"
     >
-      <img src={imgUrl} alt={name || 'preview'} />
+      <img src={imgUrl} alt={name || 'preview'} style={live ? `transform:${transform}` : ''} />
       <span class="mp-zoom mono">⤢ zoom</span>
     </button>
   {:else if isPdf}
@@ -126,6 +137,20 @@
     object-fit: contain;
     display: block;
     margin: 0 auto;
+  }
+  /* Square envelope so a 90°/270° turn doesn't clip or overflow the layout. */
+  .mp-img.live {
+    display: flex;
+    height: 320px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .mp-img.live img {
+    max-width: 280px;
+    max-height: 280px;
+    margin: 0;
+    transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
   .mp-zoom {
     position: absolute;

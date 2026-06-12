@@ -7,7 +7,116 @@
   let { spec }: ToolUIProps = $props();
 
   type Ecc = 'L' | 'M' | 'Q' | 'H';
-  const MAX_LOGO = 0.25; // logo never covers more than 25% — keeps it scannable
+  type DotStyle = 'square' | 'rounded' | 'dots';
+  type EyeStyle = 'square' | 'rounded' | 'circle';
+  const MAX_LOGO = 0.25; // logo never covers more than 25% - keeps it scannable
+
+  // A clear rectangle in mask space whose modules are skipped (the logo quiet zone).
+  type Excl = { x: number; y: number; w: number; h: number };
+
+  // The three finder patterns sit in the top-left / top-right / bottom-left 7×7 corners.
+  function isEye(r: number, c: number, count: number): boolean {
+    return (r < 7 && c < 7) || (r < 7 && c >= count - 7) || (r >= count - 7 && c < 7);
+  }
+
+  // Paint the module matrix as an alpha mask (black on transparent) so the fg fill /
+  // gradient can be composited through it. Data dots and finder eyes get their shapes.
+  function paintMask(
+    octx: CanvasRenderingContext2D,
+    m: { size: number; data: Uint8Array },
+    px: number,
+    margin: number,
+    dot: DotStyle,
+    eye: EyeStyle,
+    excl: Excl | null
+  ) {
+    const count = m.size;
+    octx.fillStyle = '#000';
+    octx.beginPath();
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (!m.data[r * count + c]) continue;
+        if (isEye(r, c, count)) continue; // eyes drawn separately below
+        const x = (margin + c) * px;
+        const y = (margin + r) * px;
+        if (excl) {
+          const mx = x + px / 2;
+          const my = y + px / 2;
+          if (mx >= excl.x && mx <= excl.x + excl.w && my >= excl.y && my <= excl.y + excl.h)
+            continue;
+        }
+        if (dot === 'dots') {
+          octx.moveTo(x + px * 0.96, y + px / 2);
+          octx.arc(x + px / 2, y + px / 2, px * 0.46, 0, 2 * Math.PI);
+        } else if (dot === 'rounded') {
+          octx.roundRect(x, y, px, px, px * 0.34);
+        } else {
+          octx.rect(x, y, px, px);
+        }
+      }
+    }
+    octx.fill();
+
+    const eyes: [number, number][] = [
+      [0, 0],
+      [0, count - 7],
+      [count - 7, 0]
+    ];
+    for (const [er, ec] of eyes) paintEye(octx, (margin + ec) * px, (margin + er) * px, px, eye);
+  }
+
+  // A finder eye = a 1-module-thick outer ring + a 3×3 centre dot, both shaped by `eye`.
+  function paintEye(
+    octx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    px: number,
+    eye: EyeStyle
+  ) {
+    const s = 7 * px;
+    octx.fillStyle = '#000';
+    if (eye === 'circle') {
+      octx.strokeStyle = '#000';
+      octx.lineWidth = px;
+      octx.beginPath();
+      octx.arc(x + s / 2, y + s / 2, s / 2 - px / 2, 0, 2 * Math.PI);
+      octx.stroke();
+      octx.beginPath();
+      octx.arc(x + s / 2, y + s / 2, 1.5 * px, 0, 2 * Math.PI);
+      octx.fill();
+    } else {
+      const r = eye === 'rounded' ? px * 1.75 : 0;
+      octx.beginPath();
+      octx.roundRect(x, y, s, s, r);
+      octx.roundRect(x + px, y + px, s - 2 * px, s - 2 * px, Math.max(0, r - px));
+      octx.fill('evenodd');
+      octx.beginPath();
+      octx.roundRect(x + 2 * px, y + 2 * px, 3 * px, 3 * px, eye === 'rounded' ? px * 0.9 : 0);
+      octx.fill();
+    }
+  }
+
+  // SVG path `d` for a rounded rectangle (r clamped to half-extent). r=w/2 → a circle.
+  function rrPath(x: number, y: number, w: number, h: number, r: number): string {
+    r = Math.min(r, w / 2, h / 2);
+    const f = (n: number) => +n.toFixed(3);
+    return (
+      `M${f(x + r)},${f(y)}h${f(w - 2 * r)}a${f(r)},${f(r)} 0 0 1 ${f(r)},${f(r)}` +
+      `v${f(h - 2 * r)}a${f(r)},${f(r)} 0 0 1 ${f(-r)},${f(r)}h${f(-(w - 2 * r))}` +
+      `a${f(r)},${f(r)} 0 0 1 ${f(-r)},${f(-r)}v${f(-(h - 2 * r))}a${f(r)},${f(r)} 0 0 1 ${f(r)},${f(-r)}z`
+    );
+  }
+
+  // SVG for one finder eye (7×7 module block at x,y): evenodd ring + centre dot.
+  function svgEye(x: number, y: number, eye: EyeStyle): string {
+    const outerR = eye === 'circle' ? 3.5 : eye === 'rounded' ? 1.75 : 0;
+    const innerR = Math.max(0, outerR - 1);
+    const centerR = eye === 'circle' ? 1.5 : eye === 'rounded' ? 0.9 : 0;
+    return (
+      `<path fill-rule="evenodd" d="${rrPath(x, y, 7, 7, outerR)} ${rrPath(x + 1, y + 1, 5, 5, innerR)}"/>` +
+      `<path d="${rrPath(x + 2, y + 2, 3, 3, centerR)}"/>`
+    );
+  }
 
   // ── style presets ── each sets the full colour/gradient/frame combo at once.
   interface Preset {
@@ -39,6 +148,9 @@
   let frameColor = $state('#1a1a1a');
   let size = $state(512);
   let margin = $state(2);
+  // Module styling: data-dot shape + finder-eye (the three big corner squares) shape.
+  let dotStyle = $state<DotStyle>('square');
+  let eyeStyle = $state<EyeStyle>('square');
   let logoFile = $state<File | null>(null);
   let logoScale = $state(0.2);
   // Opaque quiet-zone behind the logo. Off → the logo's own transparency shows the
@@ -54,7 +166,6 @@
 
   // A logo forces ECC-H so the occluded modules still recover.
   const effEcc = $derived<Ecc>(logoFile ? 'H' : ecc);
-  const light = $derived(transparent && !frameOn ? '#00000000' : bg);
   const activePreset = $derived(
     PRESETS.find(
       (p) =>
@@ -120,6 +231,8 @@
       frameColor,
       size,
       margin,
+      dot: dotStyle,
+      eye: eyeStyle,
       scale: Math.min(MAX_LOGO, logoScale),
       backdrop: logoBackdrop
     };
@@ -141,6 +254,8 @@
     frameColor: string;
     size: number;
     margin: number;
+    dot: DotStyle;
+    eye: EyeStyle;
     scale: number;
     backdrop: boolean;
   };
@@ -154,15 +269,39 @@
       return;
     }
     try {
-      // 1. Render the modules to an offscreen canvas as black-on-transparent (an
-      //    alpha mask we can fill with any colour or gradient).
+      // 1. Read the raw module matrix and paint it to an offscreen alpha mask with
+      //    the chosen dot/eye shapes (black on transparent → fill via composite).
+      const m = QR.create(o.text, { errorCorrectionLevel: o.ecc }).modules as {
+        size: number;
+        data: Uint8Array;
+      };
+      const dim = m.size + o.margin * 2;
+      const px = o.size / dim;
+
+      // Logo geometry + the quiet-zone rectangle whose modules we skip, so the
+      // logo island reads cleanly instead of colliding with half-drawn modules.
+      let logoGeom: { lw: number; lh: number; lpad: number } | null = null;
+      let excl: Excl | null = null;
+      if (logoBitmap) {
+        const box = o.size * o.scale;
+        const sc = Math.min(box / logoBitmap.width, box / logoBitmap.height);
+        const lw = logoBitmap.width * sc;
+        const lh = logoBitmap.height * sc;
+        const lpad = box * 0.12;
+        logoGeom = { lw, lh, lpad };
+        const half = (gap: number) => ({
+          x: o.size / 2 - lw / 2 - gap,
+          y: o.size / 2 - lh / 2 - gap,
+          w: lw + gap * 2,
+          h: lh + gap * 2
+        });
+        excl = half(o.backdrop ? lpad + px * 0.5 : px * 0.3);
+      }
+
       const off = document.createElement('canvas');
-      await QR.toCanvas(off, o.text, {
-        errorCorrectionLevel: o.ecc,
-        margin: o.margin,
-        width: o.size,
-        color: { dark: '#000000', light: '#00000000' }
-      });
+      off.width = o.size;
+      off.height = o.size;
+      paintMask(off.getContext('2d')!, m, px, o.margin, o.dot, o.eye, excl);
 
       const pad = o.frameOn ? Math.round(o.size * 0.08) : 0;
       const total = o.size + pad * 2;
@@ -200,29 +339,24 @@
       fctx.drawImage(off, 0, 0);
       ctx.drawImage(fill, pad, pad);
 
-      // 4. Centre logo.
-      if (logoBitmap) {
-        const box = Math.round(o.size * o.scale);
-        const lpad = Math.round(box * 0.12);
+      // 4. Centre logo. The backdrop hugs the logo's actual (aspect-fitted) size,
+      //    and the logo is clipped to a rounded rect so its edges read smoothly.
+      if (logoBitmap && logoGeom) {
+        const { lw, lh, lpad } = logoGeom;
         const cx = pad + o.size / 2;
         const cy = pad + o.size / 2;
-        // Quiet backdrop (skipped when honouring the logo's own transparency).
         if (o.backdrop) {
           ctx.fillStyle = o.transparent ? '#ffffff' : o.bg;
           ctx.beginPath();
-          ctx.roundRect(
-            cx - box / 2 - lpad,
-            cy - box / 2 - lpad,
-            box + lpad * 2,
-            box + lpad * 2,
-            lpad
-          );
+          ctx.roundRect(cx - lw / 2 - lpad, cy - lh / 2 - lpad, lw + lpad * 2, lh + lpad * 2, lpad);
           ctx.fill();
         }
-        const sc = Math.min(box / logoBitmap.width, box / logoBitmap.height);
-        const lw = logoBitmap.width * sc;
-        const lh = logoBitmap.height * sc;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(cx - lw / 2, cy - lh / 2, lw, lh, Math.min(lw, lh) * 0.12);
+        ctx.clip();
         ctx.drawImage(logoBitmap, cx - lw / 2, cy - lh / 2, lw, lh);
+        ctx.restore();
       }
       error = null;
     } catch (e) {
@@ -257,7 +391,7 @@
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
       flash('Copied to clipboard');
     } catch {
-      flash('Copy not supported — use download');
+      flash('Copy not supported - use download');
     }
   }
 
@@ -270,46 +404,87 @@
     });
   }
 
+  // Build the SVG from the same matrix + shapes as the canvas, so the download
+  // matches the live preview (custom dots/eyes, logo backdrop + clip, frame).
   async function buildSvg(): Promise<string> {
     if (!QR) return '';
-    const darkColor = useGradient ? '#000000' : fg;
-    let svg = await QR.toString(text.trim(), {
-      type: 'svg',
-      errorCorrectionLevel: effEcc,
-      margin,
-      color: { dark: darkColor, light }
-    });
-    const vb = /viewBox="0 0 (\d+(?:\.\d+)?) /.exec(svg);
-    const n = vb ? parseFloat(vb[1]) : 0;
+    const m = QR.create(text.trim(), { errorCorrectionLevel: effEcc }).modules as {
+      size: number;
+      data: Uint8Array;
+    };
+    const count = m.size;
+    const dim = count + margin * 2;
+    const fillColor = useGradient ? 'url(#qrg)' : fg;
 
-    if (useGradient) {
-      const defs = `<defs><linearGradient id="qrg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${gradFrom}"/><stop offset="1" stop-color="${gradTo}"/></linearGradient></defs>`;
-      svg = svg.replace(new RegExp(`fill="${darkColor}"`, 'g'), 'fill="url(#qrg)"');
-      svg = svg.replace(/(<svg[^>]*>)/, `$1${defs}`);
-    }
-
-    if (logoFile && n) {
-      const box = n * Math.min(MAX_LOGO, logoScale);
-      const x = (n - box) / 2;
-      const p = box * 0.12;
+    // Logo geometry (in module units) + the quiet-zone rect (skipped modules).
+    let logoSvg = '';
+    let excl: Excl | null = null;
+    if (logoFile) {
+      const box = dim * Math.min(MAX_LOGO, logoScale);
+      let lw = box;
+      let lh = box;
+      if (logoBitmap) {
+        const sc = Math.min(box / logoBitmap.width, box / logoBitmap.height);
+        lw = logoBitmap.width * sc;
+        lh = logoBitmap.height * sc;
+      }
+      const lpad = box * 0.12;
+      const lx = dim / 2 - lw / 2;
+      const ly = dim / 2 - lh / 2;
+      const gap = logoBackdrop ? lpad + 0.5 : 0.3;
+      excl = { x: lx - gap, y: ly - gap, w: lw + gap * 2, h: lh + gap * 2 };
       const dataUrl = await fileToDataUrl(logoFile);
       const backdrop = logoBackdrop
-        ? `<rect x="${x - p}" y="${x - p}" width="${box + p * 2}" height="${box + p * 2}" rx="${p}" fill="${transparent ? '#ffffff' : bg}"/>`
+        ? `<path d="${rrPath(lx - lpad, ly - lpad, lw + lpad * 2, lh + lpad * 2, lpad)}" fill="${transparent ? '#ffffff' : bg}"/>`
         : '';
-      const overlay =
+      logoSvg =
         backdrop +
-        `<image x="${x}" y="${x}" width="${box}" height="${box}" href="${dataUrl}" preserveAspectRatio="xMidYMid meet"/>`;
-      svg = svg.replace('</svg>', overlay + '</svg>');
+        `<clipPath id="qrlogoclip"><path d="${rrPath(lx, ly, lw, lh, Math.min(lw, lh) * 0.12)}"/></clipPath>` +
+        `<image x="${lx}" y="${ly}" width="${lw}" height="${lh}" href="${dataUrl}" preserveAspectRatio="xMidYMid meet" clip-path="url(#qrlogoclip)"/>`;
     }
 
-    if (frameOn && n) {
-      const fp = n * 0.08;
-      const t = n + fp * 2;
+    let shapes = '';
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (!m.data[r * count + c]) continue;
+        if (isEye(r, c, count)) continue;
+        const x = margin + c;
+        const y = margin + r;
+        if (excl) {
+          const mx = x + 0.5;
+          const my = y + 0.5;
+          if (mx >= excl.x && mx <= excl.x + excl.w && my >= excl.y && my <= excl.y + excl.h)
+            continue;
+        }
+        if (dotStyle === 'dots') shapes += `<circle cx="${x + 0.5}" cy="${y + 0.5}" r="0.46"/>`;
+        else if (dotStyle === 'rounded') shapes += `<path d="${rrPath(x, y, 1, 1, 0.34)}"/>`;
+        else shapes += `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`;
+      }
+    }
+    const eyes: [number, number][] = [
+      [0, 0],
+      [0, count - 7],
+      [count - 7, 0]
+    ];
+    for (const [er, ec] of eyes) shapes += svgEye(margin + ec, margin + er, eyeStyle);
+
+    // userSpaceOnUse so the gradient spans the whole code (matches the canvas).
+    const defs = useGradient
+      ? `<defs><linearGradient id="qrg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${dim}" y2="${dim}"><stop offset="0" stop-color="${gradFrom}"/><stop offset="1" stop-color="${gradTo}"/></linearGradient></defs>`
+      : '';
+    const bgRect = transparent ? '' : `<rect width="${dim}" height="${dim}" fill="${bg}"/>`;
+    let svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${dim * 8}" height="${dim * 8}">` +
+      `${defs}${bgRect}<g fill="${fillColor}">${shapes}</g>${logoSvg}</svg>`;
+
+    if (frameOn) {
+      const fp = dim * 0.08;
+      const t = dim + fp * 2;
       const inner = svg.replace(/<svg[^>]*>/, '').replace('</svg>', '');
       svg =
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" width="${t}" height="${t}">` +
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" width="${t * 8}" height="${t * 8}">` +
         `<rect width="${t}" height="${t}" fill="${frameColor}"/>` +
-        `<rect x="${fp}" y="${fp}" width="${n}" height="${n}" fill="${bg}"/>` +
+        `<rect x="${fp}" y="${fp}" width="${dim}" height="${dim}" fill="${bg}"/>` +
         `<g transform="translate(${fp} ${fp})">${inner}</g></svg>`;
     }
     return svg;
@@ -374,6 +549,38 @@
                 class:on={effEcc === level}
                 disabled={!!logoFile && level !== 'H'}
                 onclick={() => (ecc = level as Ecc)}>{level}</button
+              >
+            {/each}
+          </div>
+        </div>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label">Module shape<span class="ctrl-hint mono">data dots</span></div>
+        <div class="ctrl-field">
+          <div class="qr-seg">
+            {#each [['square', 'Square'], ['rounded', 'Rounded'], ['dots', 'Dots']] as [v, l] (v)}
+              <button
+                type="button"
+                class="qr-seg-btn"
+                class:on={dotStyle === v}
+                onclick={() => (dotStyle = v as DotStyle)}>{l}</button
+              >
+            {/each}
+          </div>
+        </div>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label">Corner eyes<span class="ctrl-hint mono">finder squares</span></div>
+        <div class="ctrl-field">
+          <div class="qr-seg">
+            {#each [['square', 'Square'], ['rounded', 'Rounded'], ['circle', 'Circle']] as [v, l] (v)}
+              <button
+                type="button"
+                class="qr-seg-btn"
+                class:on={eyeStyle === v}
+                onclick={() => (eyeStyle = v as EyeStyle)}>{l}</button
               >
             {/each}
           </div>

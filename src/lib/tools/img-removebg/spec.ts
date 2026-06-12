@@ -24,7 +24,7 @@ export const spec: ToolSpec = {
       ]
     }
   ],
-  note: () => 'runs locally — model downloads once on first run'
+  note: () => 'runs locally - model downloads once on first run'
 };
 
 export default spec;

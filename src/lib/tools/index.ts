@@ -1,4 +1,4 @@
-// The modular system's wiring — two import.meta.globs, no hand-maintained list.
+// The modular system's wiring - two import.meta.globs, no hand-maintained list.
 //
 //  - specs (EAGER): tiny metadata only → builds the catalog with NO tool chunk
 //    loaded. spec.ts must import TYPES ONLY (§R4) or it drags processing code

@@ -1,4 +1,4 @@
-// img-favicon — render a source image to the standard favicon sizes, pack the
+// img-favicon - render a source image to the standard favicon sizes, pack the
 // small ones into a real .ico (PNG-in-ICO, supported everywhere since IE11), and
 // bundle PNGs + a site.webmanifest + a paste-ready HTML snippet into one zip.
 import type { ProcessFn } from '../types';

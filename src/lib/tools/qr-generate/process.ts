@@ -1,4 +1,4 @@
-// qr-generate fallback process — the tool's real UI is the bespoke Tool.svelte
+// qr-generate fallback process - the tool's real UI is the bespoke Tool.svelte
 // (text in, not a file), but the tool page renders a tool only once it has BOTH a
 // UI and a process. This provides a genuine one: encode the text content of a
 // dropped/ chained file into a QR PNG (default styling).

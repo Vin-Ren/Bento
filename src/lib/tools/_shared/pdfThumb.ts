@@ -1,6 +1,6 @@
 // Rasterize the first page(s) of a PDF blob to PNG object URLs for preview.
 // pdfjs is imported here so callers can lazy-load this module (keeps pdfjs out
-// of the landing/shared bundle — only fetched when a preview is actually shown).
+// of the landing/shared bundle - only fetched when a preview is actually shown).
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 

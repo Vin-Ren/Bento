@@ -31,8 +31,21 @@
   const fileIsImage = $derived(
     !!file && (file.type.startsWith('image/') || /\.(png|jpe?g|webp|avif|gif)$/i.test(file.name))
   );
+  const fileIsPdf = $derived(
+    !!file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name))
+  );
+  // Multi-file tools (merge) manage their own list - skip the scaffold preview.
+  const filePreviewable = $derived(!spec.multiple && (fileIsImage || fileIsPdf));
   const resultIsImage = $derived(result?.cat === 'img');
+  const resultIsPdf = $derived(result?.cat === 'pdf');
   const showSizeBar = $derived(!!result && !!file && !spec.multiple && result.cat !== null);
+
+  // Live preview for rotate tools: the input turns as you pick angle/flip.
+  const ctrlKeys = $derived(new Set((spec.controls ?? []).map((c) => c.key)));
+  const isRotateTool = $derived(ctrlKeys.has('angle'));
+  const liveSpin = $derived(isRotateTool ? (((Number(vals.angle) || 0) % 360) + 360) % 360 : 0);
+  const liveFlipH = $derived(ctrlKeys.has('flip') && vals.flip === 'h');
+  const liveFlipV = $derived(ctrlKeys.has('flip') && vals.flip === 'v');
 
   function reset() {
     result = null;
@@ -117,13 +130,25 @@
 
     {#if oversized}
       <p class="tool-warn">
-        Large file (&gt;100 MB) — processing may be slow or run out of memory.
+        Large file (&gt;100 MB) - processing may be slow or run out of memory.
       </p>
     {/if}
 
-    {#if fileIsImage && !result}
+    {#if filePreviewable && !result}
       <div class="tool-preview">
-        <MediaPreview blob={file} cat="img" name={file.name} label="input" />
+        {#if fileIsImage}
+          <MediaPreview
+            blob={file}
+            cat="img"
+            name={file.name}
+            label={isRotateTool ? 'preview' : 'input'}
+            spin={liveSpin}
+            flipH={liveFlipH}
+            flipV={liveFlipV}
+          />
+        {:else}
+          <MediaPreview blob={file} cat="pdf" name={file.name} label="input" />
+        {/if}
       </div>
     {/if}
 
@@ -209,9 +234,14 @@
 
     {#if result}
       <div class="tool-result-viz">
-        {#if resultIsImage && fileIsImage}
+        {#if (resultIsImage && fileIsImage) || (resultIsPdf && fileIsPdf)}
           <div class="ba-grid">
-            <MediaPreview blob={file} cat="img" name={file.name} label="before" />
+            <MediaPreview
+              blob={file}
+              cat={resultIsPdf ? 'pdf' : 'img'}
+              name={file.name}
+              label="before"
+            />
             <span class="ba-arrow mono">→</span>
             <MediaPreview blob={result.blob} cat={result.cat} name={result.name} label="after" />
           </div>
@@ -250,5 +280,19 @@
     font-size: 18px;
     color: var(--muted);
     flex: none;
+  }
+  /* Stack before/after vertically on narrow screens. */
+  @media (max-width: 560px) {
+    .ba-grid {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .ba-grid > :global(.mp) {
+      width: 100%;
+    }
+    .ba-arrow {
+      transform: rotate(90deg);
+      align-self: center;
+    }
   }
 </style>

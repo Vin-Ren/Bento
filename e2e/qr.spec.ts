@@ -10,7 +10,7 @@ test.describe('QR generator (bespoke text-in tool)', () => {
 
     await page.locator('textarea.qr-text').fill('https://bento.vinren.id');
 
-    // toCanvas() sizes the canvas to the chosen export size — proof it rendered.
+    // toCanvas() sizes the canvas to the chosen export size - proof it rendered.
     await expect
       .poll(async () => canvas.evaluate((c: HTMLCanvasElement) => c.width), { timeout: 10_000 })
       .toBe(512);
@@ -36,6 +36,8 @@ test.describe('QR generator (bespoke text-in tool)', () => {
       mimeType: 'image/png',
       buffer: png
     });
-    await expect(page.locator('.qr-seg-btn.on')).toHaveText('H');
+    // Scope to the error-correction segmented group (there are now several).
+    const eccRow = page.locator('.ctrl-row', { has: page.getByText('Error correction') });
+    await expect(eccRow.locator('.qr-seg-btn.on')).toHaveText('H');
   });
 });

@@ -10,7 +10,7 @@ export const spec: ToolSpec = {
   accept: '.pdf,application/pdf',
   chipTag: 'PDF',
   action: 'Unlock PDF',
-  note: () => 'strips owner restrictions — open-password PDFs need the password'
+  note: () => 'strips owner restrictions - open-password PDFs need the password'
 };
 
 export default spec;

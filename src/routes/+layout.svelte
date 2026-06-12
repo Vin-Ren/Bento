@@ -1,6 +1,6 @@
 <script lang="ts">
   import '../app.css';
-  // Self-hosted IBM Plex (no Google <link>) — keeps the "nothing leaves the origin" story.
+  // Self-hosted IBM Plex (no Google <link>) - keeps the "nothing leaves the origin" story.
   import '@fontsource/ibm-plex-sans/300.css';
   import '@fontsource/ibm-plex-sans/400.css';
   import '@fontsource/ibm-plex-sans/500.css';
@@ -51,7 +51,7 @@
     <footer class="tb-footer">
       <span class="tb-foot-mark">Bento<span class="dot">.</span></span>
       <span class="tb-foot-note mono">
-        a personal bench of file tools — everything runs in your browser, nothing is uploaded
+        Everything runs in your browser - nothing is uploaded.
       </span>
       <span class="tb-foot-links" style="display:flex;gap:16px">
         <a class="tb-foot-link" href={PORTFOLIO_URL} target="_blank" rel="noopener">portfolio ↗</a>

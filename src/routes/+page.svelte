@@ -84,7 +84,7 @@
 </script>
 
 <svelte:head>
-  <title>Bento — a personal bench of file tools</title>
+  <title>Bento - file tools that run in your browser</title>
 </svelte:head>
 
 <svelte:window onkeydown={onKeydown} />
@@ -94,7 +94,7 @@
 
   {#if results.length === 0}
     <div class="bento-empty">
-      <span class="mono">no tool matches “{query}” — try “pdf”, “image”, or “compress”</span>
+      <span class="mono">no tool matches “{query}” - try “pdf”, “image”, or “compress”</span>
     </div>
   {:else}
     {#each results as tool, i (tool.id)}

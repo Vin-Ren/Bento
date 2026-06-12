@@ -13,7 +13,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   try {
     doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
   } catch {
-    throw new Error('Could not read this PDF — is it valid and unencrypted?');
+    throw new Error('Could not read this PDF - is it valid and unencrypted?');
   }
 
   const font = await doc.embedFont(StandardFonts.HelveticaBold);

@@ -4,7 +4,7 @@ export const spec: ToolSpec = {
   id: 'img-convert',
   cat: 'img',
   name: 'Convert Image',
-  desc: 'PNG, JPG, WebP, AVIF — any to any.',
+  desc: 'PNG, JPG, WebP, AVIF - any to any.',
   accepts: ['img'],
   produces: 'img',
   accept: 'image/*',
@@ -25,7 +25,7 @@ export const spec: ToolSpec = {
     },
     { key: 'quality', type: 'range', label: 'Quality', min: 40, max: 100, unit: '%' }
   ],
-  note: (v) => (v.to === 'png' ? 'PNG is lossless — quality ignored' : `→ ${v.to} @ ${v.quality}%`)
+  note: (v) => (v.to === 'png' ? 'PNG is lossless - quality ignored' : `→ ${v.to} @ ${v.quality}%`)
 };
 
 export default spec;

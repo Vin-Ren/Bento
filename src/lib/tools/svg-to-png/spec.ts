@@ -1,4 +1,4 @@
-// TYPES ONLY (§R4) — no processing imports here.
+// TYPES ONLY (§R4) - no processing imports here.
 import type { ToolSpec } from '../types';
 
 export const spec: ToolSpec = {

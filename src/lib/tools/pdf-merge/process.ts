@@ -1,4 +1,4 @@
-// pdf-merge — real client-side merge via pdf-lib (per reference/pdf_merger.html).
+// pdf-merge - real client-side merge via pdf-lib (per reference/pdf_merger.html).
 import { PDFDocument } from 'pdf-lib';
 import type { ProcessFn } from '../types';
 import { formatSize } from '$lib/utils/formatSize';
@@ -15,7 +15,7 @@ export const process: ProcessFn = async ({ files }, { onProgress }) => {
     try {
       src = await PDFDocument.load(bytes);
     } catch {
-      throw new Error(`Could not read "${files[i].name}" — is it a valid, unencrypted PDF?`);
+      throw new Error(`Could not read "${files[i].name}" - is it a valid, unencrypted PDF?`);
     }
     const pages = await merged.copyPages(src, src.getPageIndices());
     pages.forEach((p) => merged.addPage(p));

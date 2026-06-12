@@ -22,7 +22,7 @@ test.describe('navigation & deep links', () => {
 
   test('an unknown tool id 404s', async ({ page }) => {
     const res = await page.goto('/t/not-a-real-tool');
-    // Prerendered 404 (or SvelteKit error page) — either way, not the tool.
+    // Prerendered 404 (or SvelteKit error page) - either way, not the tool.
     expect(res?.status()).toBeGreaterThanOrEqual(400);
   });
 });

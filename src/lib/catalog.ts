@@ -2,7 +2,7 @@
 // hand-authored bits (suggested-next list, feedback target options).
 import { SPECS, CATS } from './tools';
 
-// Roadmap of next tools — shipped ones auto-drop below, so this list always
+// Roadmap of next tools - shipped ones auto-drop below, so this list always
 // reflects real upcoming targets.
 const ROADMAP = ['GIF Maker', 'Compress Video', 'Audio Editor'];
 
@@ -17,7 +17,7 @@ export interface TargetOption {
   sub: string;
 }
 
-/** "Which tool is this about?" options for the feedback form — derived. */
+/** "Which tool is this about?" options for the feedback form - derived. */
 export const TARGET_OPTIONS: TargetOption[] = [
   { value: 'general', label: 'General', sub: 'app-wide, or a brand-new tool' },
   ...SPECS.map((t) => ({
@@ -30,7 +30,7 @@ export const TARGET_OPTIONS: TargetOption[] = [
 export function targetLabel(v: string): string {
   const hit = TARGET_OPTIONS.find((o) => o.value === v);
   if (hit) return hit.label;
-  // Unknown target (e.g. another app's slug like 'splice') — title-case it
+  // Unknown target (e.g. another app's slug like 'splice') - title-case it
   // rather than mislabelling everything as 'General'.
   return v ? v.charAt(0).toUpperCase() + v.slice(1) : 'General';
 }

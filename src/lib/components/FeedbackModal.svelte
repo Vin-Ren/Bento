@@ -45,7 +45,7 @@
       done = true;
       setTimeout(close, 1400);
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Submit failed — try again.';
+      error = e instanceof Error ? e.message : 'Submit failed - try again.';
     } finally {
       submitting = false;
     }
@@ -94,7 +94,7 @@
     </div>
 
     {#if done}
-      <div class="fbm-done mono">✓ Thanks — filed under {targetLabel}.</div>
+      <div class="fbm-done mono">✓ Thanks - filed under {targetLabel}.</div>
     {:else}
       <div class="fbm-body">
         <div class="fb-form-head">

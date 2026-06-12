@@ -14,5 +14,5 @@ export const SPLICE_URL = env.PUBLIC_SPLICE_URL || 'https://splice.example';
 /** Public repo link (AGPL §13 source offer when img-removebg ships). */
 export const REPO_URL = env.PUBLIC_REPO_URL || 'https://github.com/Vin-Ren/Bento';
 
-/** Ren's portfolio — linked in the footer. */
+/** Ren's portfolio - linked in the footer. */
 export const PORTFOLIO_URL = env.PUBLIC_PORTFOLIO_URL || 'https://github.com/Vin-Ren';

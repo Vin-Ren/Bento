@@ -1,5 +1,5 @@
-// pdf-text — extract the embedded (selectable) text layer with pdfjs. Note: this
-// reads real text, not pixels — scanned/image-only PDFs have no text to pull (that
+// pdf-text - extract the embedded (selectable) text layer with pdfjs. Note: this
+// reads real text, not pixels - scanned/image-only PDFs have no text to pull (that
 // needs OCR). Lines are reconstructed from pdfjs' end-of-line markers.
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -9,6 +9,8 @@ import { formatSize } from '$lib/utils/formatSize';
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  const format = String(values.format ?? 'txt');
+  const isMd = format === 'md';
   const breaks = String(values.breaks ?? 'lines');
   const headers = values.headers !== false;
 
@@ -45,10 +47,13 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
             .join(' ')
             .replace(/[ \t]{2,}/g, ' ')
             .trim()
-        : lines.join('\n').replace(/[ \t]+$/gm, '');
+        : isMd
+          ? // two trailing spaces = Markdown hard break (preserves line layout)
+            lines.map((l) => l.replace(/[ \t]+$/, '')).join('  \n')
+          : lines.join('\n').replace(/[ \t]+$/gm, '');
 
     charCount += text.length;
-    if (headers) text = `— Page ${i} —\n${text}`;
+    if (headers) text = isMd ? `## Page ${i}\n\n${text}` : `- Page ${i} -\n${text}`;
     sections.push(text);
   }
 
@@ -58,17 +63,19 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
       .join('\n\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim() + '\n';
-  const blob = new Blob([joined], { type: 'text/plain;charset=utf-8' });
+  const blob = new Blob([joined], {
+    type: isMd ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8'
+  });
   onProgress?.(1);
 
   if (charCount === 0) {
-    throw new Error('No selectable text found — this looks like a scanned/image PDF (needs OCR).');
+    throw new Error('No selectable text found - this looks like a scanned/image PDF (needs OCR).');
   }
 
   const base = file.name.replace(/\.pdf$/i, '');
   return {
     blob,
-    name: `${base}.txt`,
+    name: `${base}.${isMd ? 'md' : 'txt'}`,
     meta: `${pdf.numPages} page${pdf.numPages === 1 ? '' : 's'} · ${formatSize(blob.size)}`,
     cat: null
   };

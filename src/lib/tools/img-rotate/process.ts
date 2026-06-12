@@ -1,4 +1,4 @@
-// img-rotate — rotate (0/90/180/270°) and/or mirror an image on a 2D canvas,
+// img-rotate - rotate (0/90/180/270°) and/or mirror an image on a 2D canvas,
 // re-encoding to the input's own format (PNG fallback for formats canvas can't write).
 import type { ProcessFn } from '../types';
 import { formatSize } from '$lib/utils/formatSize';
@@ -38,7 +38,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
 
   onProgress?.(0.8, 'Encoding…');
   const out = await canvasToBlob(canvas, mime, quality);
-  // Browsers silently emit PNG for formats they can't encode — keep the name honest.
+  // Browsers silently emit PNG for formats they can't encode - keep the name honest.
   const outExt = out.type === 'image/png' && mime !== 'image/png' ? 'png' : ext;
 
   onProgress?.(1);

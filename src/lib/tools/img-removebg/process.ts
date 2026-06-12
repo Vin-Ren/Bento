@@ -22,7 +22,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
       }
     });
   } catch {
-    throw new Error('Background removal failed — try a smaller image.');
+    throw new Error('Background removal failed - try a smaller image.');
   }
 
   const bg = String(values.bg ?? 'transparent');

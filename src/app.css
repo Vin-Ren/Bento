@@ -1,5 +1,5 @@
 /* ============================================================
-   Bento — shared tokens + thin header partial
+   Bento - shared tokens + thin header partial
    IBM Plex utilitarian. Borders, not shadows. No radius.
    These tokens are the cross-deploy contract: copy this :root
    block + the .tb-home bar markup into any tool's origin and
@@ -14,13 +14,13 @@
   --muted: #6f6c65; /* mono secondary text    */
   --border: 2px solid var(--ink);
 
-  /* State color only — shared lightness/chroma, hue varies */
+  /* State color only - shared lightness/chroma, hue varies */
   --state-bug: oklch(0.6 0.17 27); /* report / open   */
   --state-feature: oklch(0.6 0.17 255); /* request / planned */
   --state-progress: oklch(0.62 0.15 85); /* in progress     */
   --state-shipped: oklch(0.6 0.15 150); /* shipped         */
 
-  /* density — overwritten by [data-density] */
+  /* density - overwritten by [data-density] */
   --cols: 3;
   --maxw: 1040px;
   --gap: 0px;
@@ -197,7 +197,7 @@ body {
 .cell.active {
   z-index: 2;
 }
-/* keyboard Tab focus — same invert treatment as arrow-key active */
+/* keyboard Tab focus - same invert treatment as arrow-key active */
 .cell:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: -3px;
@@ -910,78 +910,7 @@ body {
   margin: 40px 0 0;
 }
 
-/* ============================================================
-   MOBILE — single-column layout below 640px
-   ============================================================ */
-@media (max-width: 640px) {
-  .tb-shell {
-    padding: 0 12px 64px;
-  }
-  .tb-stage.is-launch {
-    max-width: 100%;
-  }
-
-  /* override density vars to force 1-column */
-  .tb-shell,
-  .tb-shell[data-density='restrained'],
-  .tb-shell[data-density='balanced'],
-  .tb-shell[data-density='generous'] {
-    --cols: 1;
-  }
-
-  /* flagship stacks vertically on mobile */
-  .cell.flagship {
-    flex-direction: column;
-    min-height: auto;
-  }
-  .flag-preview {
-    border-left: none;
-    border-top: var(--border);
-  }
-
-  /* span cells become full-width */
-  .cell.span2 {
-    grid-column: span 1;
-  }
-
-  /* hide keyboard hints in search bar */
-  .search-hint {
-    display: none;
-  }
-
-  /* shrink panel title */
-  .panel-title {
-    font-size: 28px;
-  }
-
-  /* control rows stack label above field */
-  .ctrl-row {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  /* bench takes full width */
-  .bench-drawer {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  /* footer stacks */
-  .tb-footer {
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  /* home bar wraps gracefully */
-  .tb-home {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .tb-home > div {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-}
+/* Mobile media query lives at the END of this file (source-order override). */
 
 /* tweak-driven tile variants */
 [data-hide-index='true'] .cell-index {
@@ -1003,7 +932,7 @@ body {
   letter-spacing: 0.01em;
 }
 
-/* content is statically visible — no entrance keyframe.
+/* content is statically visible - no entrance keyframe.
    the max-width width-shift (browse -> work) is the real motion signal,
    and it only runs on user interaction so it never freezes content. */
 .fade-in {
@@ -1132,7 +1061,7 @@ body {
 }
 
 /* ============================================================
-   TOOL SCAFFOLD — file chip, controls, previews
+   TOOL SCAFFOLD - file chip, controls, previews
    ============================================================ */
 .file-chip {
   display: flex;
@@ -1618,7 +1547,7 @@ body {
 }
 
 /* ============================================================
-   FEEDBACK ENTRY SECTION (launcher) — properly separated
+   FEEDBACK ENTRY SECTION (launcher) - properly separated
    ============================================================ */
 .fb-section {
   margin-top: 56px;
@@ -1797,7 +1726,7 @@ body {
 }
 
 /* ============================================================
-   THE BENCH — side drawer for created outputs + chaining
+   THE BENCH - side drawer for created outputs + chaining
    ============================================================ */
 .bench-tab {
   position: fixed;
@@ -2119,7 +2048,7 @@ body {
 
 /* ============================================================
    BENTO ADDITIONS (not in the ported prototype contract above)
-   New, app-only styling — the block above is the cross-deploy
+   New, app-only styling - the block above is the cross-deploy
    identity contract and is ported verbatim. Keep additions here.
    ============================================================ */
 
@@ -2136,7 +2065,7 @@ body {
   border: 0;
 }
 
-/* a11y: respect reduced-motion — gate the 420ms width-shift + fades (§R5) */
+/* a11y: respect reduced-motion - gate the 420ms width-shift + fades (§R5) */
 @media (prefers-reduced-motion: reduce) {
   .tb-stage,
   .bench-drawer,
@@ -2148,7 +2077,7 @@ body {
   }
 }
 
-/* ToolScaffold error state (§R6 — the mock never failed) */
+/* ToolScaffold error state (§R6 - the mock never failed) */
 .tool-error {
   margin-top: 22px;
   border: var(--border);
@@ -2234,7 +2163,7 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* Launcher cells + header/footer links are <a> now — kill the default underline
+/* Launcher cells + header/footer links are <a> now - kill the default underline
    (the prototype used <button>s). The invert-on-hover is the only affordance. */
 .cell,
 .cell:hover,
@@ -2242,4 +2171,119 @@ html {
 a.tb-back,
 a.tb-back:hover {
   text-decoration: none;
+}
+
+/* Clip the x-axis so the off-canvas bench drawer can't spawn a phantom
+   horizontal scrollbar (`clip` keeps vertical scroll + position:sticky working). */
+html {
+  overflow-x: clip;
+}
+
+/* ============================================================
+   MOBILE - single-column layout below 640px.
+   Placed last so these overrides win on source order.
+   ============================================================ */
+@media (max-width: 640px) {
+  .tb-shell {
+    padding: 0 12px 64px;
+  }
+  .tb-stage.is-launch {
+    max-width: 100%;
+  }
+  /* On phones the work column should use the full width too. */
+  .tb-stage.is-work {
+    max-width: 100%;
+  }
+
+  /* override density vars to force 1-column */
+  .tb-shell,
+  .tb-shell[data-density='restrained'],
+  .tb-shell[data-density='balanced'],
+  .tb-shell[data-density='generous'] {
+    --cols: 1;
+  }
+
+  /* flagship stacks vertically on mobile */
+  .cell.flagship {
+    flex-direction: column;
+    min-height: auto;
+  }
+  .flag-preview {
+    border-left: none;
+    border-top: var(--border);
+  }
+
+  /* span cells become full-width */
+  .cell.span2 {
+    grid-column: span 1;
+  }
+
+  /* hide keyboard hints in search bar */
+  .search-hint {
+    display: none;
+  }
+
+  /* shrink headings */
+  .panel-title {
+    font-size: 28px;
+  }
+  .panel-head {
+    padding: 22px 0 18px;
+  }
+  .panel-body {
+    padding: 22px 0 0;
+  }
+
+  /* control rows stack label above field so the field gets full width */
+  .ctrl-row {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    padding: 14px 13px;
+  }
+  /* segmented controls wrap instead of overflowing */
+  .seg {
+    flex-wrap: wrap;
+  }
+  .seg-btn {
+    flex: 1 0 auto;
+    min-width: 64px;
+    white-space: normal;
+    border-right: var(--border);
+  }
+  .seg-btn:last-child {
+    border-right: none;
+  }
+
+  /* dimension inputs stack */
+  .dim-row {
+    flex-wrap: wrap;
+  }
+  .ctrl-text.dim {
+    width: 100%;
+  }
+  .dim-x {
+    display: none;
+  }
+
+  /* bench takes (almost) full width */
+  .bench-drawer {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* footer stacks */
+  .tb-footer {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* home bar wraps gracefully */
+  .tb-home {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .tb-home > div {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
 }

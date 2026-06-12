@@ -1,11 +1,11 @@
-// TYPES ONLY (§R4) — no processing imports here.
+// TYPES ONLY (§R4) - no processing imports here.
 import type { ToolSpec } from '../types';
 
 export const spec: ToolSpec = {
   id: 'img-rotate',
   cat: 'img',
   name: 'Rotate Image',
-  desc: 'Turn or mirror an image — kept in its original format.',
+  desc: 'Turn or mirror an image - kept in its original format.',
   accepts: ['img'],
   produces: 'img',
   accept: 'image/*',

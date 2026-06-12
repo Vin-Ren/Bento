@@ -31,14 +31,14 @@ export async function encodeImage(blob: Blob, opts: EncodeOpts): Promise<Blob> {
     // Some browsers silently fall back to PNG for unsupported encodes.
     if (mime !== 'image/png' && out.type === 'image/png') {
       throw new Error(
-        `${opts.fmt.toUpperCase()} encoding isn’t supported in this browser — try WebP or JPG.`
+        `${opts.fmt.toUpperCase()} encoding isn’t supported in this browser - try WebP or JPG.`
       );
     }
     return out;
   } catch (e) {
     if (e instanceof Error && e.message.includes('isn’t supported')) throw e;
     throw new Error(
-      `Could not encode ${opts.fmt.toUpperCase()} in this browser — try WebP or JPG.`,
+      `Could not encode ${opts.fmt.toUpperCase()} in this browser - try WebP or JPG.`,
       {
         cause: e
       }

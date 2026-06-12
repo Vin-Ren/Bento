@@ -33,7 +33,7 @@ export const spec: ToolSpec = {
       unit: ' dpi'
     }
   ],
-  note: () => 'ghostscript — text stays selectable, nothing uploaded'
+  note: () => 'ghostscript - text stays selectable, nothing uploaded'
 };
 
 export default spec;

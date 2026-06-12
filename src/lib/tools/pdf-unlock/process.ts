@@ -12,7 +12,7 @@ export const process: ProcessFn = async ({ file }, { onProgress }) => {
     // ignoreEncryption loads owner-restricted PDFs; re-saving drops the encryption.
     doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
   } catch {
-    throw new Error('Could not open this PDF — it may be protected by an open password.');
+    throw new Error('Could not open this PDF - it may be protected by an open password.');
   }
 
   onProgress?.(0.8, 'Saving…');

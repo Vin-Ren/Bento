@@ -18,7 +18,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   try {
     doc = await PDFDocument.load(bytes);
   } catch {
-    throw new Error('Could not read this PDF — is it valid and unencrypted?');
+    throw new Error('Could not read this PDF - is it valid and unencrypted?');
   }
 
   onProgress?.(0.4, 'Signing…');

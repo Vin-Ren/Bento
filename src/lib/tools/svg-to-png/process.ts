@@ -1,4 +1,4 @@
-// svg-to-png — rasterize an SVG via an <img> element onto a 2D canvas. Uses the
+// svg-to-png - rasterize an SVG via an <img> element onto a 2D canvas. Uses the
 // SVG's intrinsic aspect ratio (from width/height or viewBox); falls back to square
 // when the SVG declares no size.
 import type { ProcessFn } from '../types';
@@ -15,7 +15,7 @@ function loadSvg(file: File): Promise<{ img: HTMLImageElement; revoke: () => voi
     img.onload = () => resolve({ img, revoke });
     img.onerror = () => {
       revoke();
-      reject(new Error('Could not load this SVG — is the file valid?'));
+      reject(new Error('Could not load this SVG - is the file valid?'));
     };
     img.src = url;
   });
@@ -54,7 +54,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   try {
     out = await canvasToBlob(canvas, mime, mime === 'image/png' ? undefined : 0.92);
   } catch {
-    throw new Error('Could not rasterize — the SVG may reference external/cross-origin resources.');
+    throw new Error('Could not rasterize - the SVG may reference external/cross-origin resources.');
   }
   onProgress?.(1);
 

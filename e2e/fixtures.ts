@@ -1,4 +1,4 @@
-// Tiny in-memory assets for upload tests — generated, so no binary fixtures in the
+// Tiny in-memory assets for upload tests - generated, so no binary fixtures in the
 // repo. We build a real 8-bit RGBA PNG (decodable by createImageBitmap, unlike a
 // hand-picked 1×1 blob) using Node's zlib.
 import { deflateSync } from 'node:zlib';
@@ -60,4 +60,57 @@ export function makePng(size = 8, [r, g, b, a] = [80, 120, 200, 255]): Buffer {
 /** Back-compat alias used by the specs. */
 export function tinyPng(): Buffer {
   return makePng();
+}
+
+/** A non-square PNG - useful for asserting rotation actually swaps dimensions. */
+export function wideRectPng(): Buffer {
+  return makeRectPng(16, 8);
+}
+
+/** A solid-colour `w`×`h` RGBA PNG. */
+export function makeRectPng(w: number, h: number, [r, g, b, a] = [80, 120, 200, 255]): Buffer {
+  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+
+  const row = Buffer.alloc(1 + w * 4);
+  for (let x = 0; x < w; x++) {
+    const o = 1 + x * 4;
+    row[o] = r;
+    row[o + 1] = g;
+    row[o + 2] = b;
+    row[o + 3] = a;
+  }
+  const raw = Buffer.concat(Array.from({ length: h }, () => row));
+  const idat = deflateSync(raw);
+
+  return Buffer.concat([
+    sig,
+    chunk('IHDR', ihdr),
+    chunk('IDAT', idat),
+    chunk('IEND', Buffer.alloc(0))
+  ]);
+}
+
+/** A minimal valid one-page PDF - enough for pdf-lib/pdfjs to open and render. */
+export function makePdf(): Buffer {
+  const objs = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<<>>>>'
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objs.forEach((o, i) => {
+    offsets.push(pdf.length);
+    pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xrefPos = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) pdf += `${String(off).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xrefPos}\n%%EOF`;
+  return Buffer.from(pdf, 'latin1');
 }

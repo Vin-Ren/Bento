@@ -31,7 +31,7 @@
         for (let p = a; p <= b; p++) g[p - 1] = gi;
       });
     } catch {
-      /* mid-typing — leave unhighlighted */
+      /* mid-typing - leave unhighlighted */
     }
     return g;
   });
@@ -49,7 +49,7 @@
       const doc = await PDFDocument.load(await files[0].arrayBuffer(), { ignoreEncryption: true });
       pageCount = doc.getPageCount();
     } catch {
-      error = 'Could not read this PDF — is it valid and unencrypted?';
+      error = 'Could not read this PDF - is it valid and unencrypted?';
     }
   }
 
@@ -255,7 +255,7 @@
     background: var(--ink);
     padding: 0 4px;
   }
-  /* group accents (cycled) — subtle left bar to distinguish output files */
+  /* group accents (cycled) - subtle left bar to distinguish output files */
   .pg-tile[data-group='0'] {
     box-shadow: inset 3px 0 0 var(--state-bug);
   }

@@ -1,4 +1,4 @@
-// img-to-pdf — embed one or more images into a single PDF via pdf-lib. JPEG and
+// img-to-pdf - embed one or more images into a single PDF via pdf-lib. JPEG and
 // PNG embed directly; anything else (WebP/AVIF/…) is transcoded to PNG first.
 import { PDFDocument } from 'pdf-lib';
 import type { ProcessFn } from '../types';

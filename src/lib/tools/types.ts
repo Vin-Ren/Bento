@@ -1,10 +1,10 @@
 // The modular tool system contracts (FULLY-FUNCTIONAL-PLAN §1).
 //
 // A tool is a self-contained folder under src/lib/tools/<id>/:
-//   spec.ts     — metadata ONLY (TYPES-ONLY imports; §R4 guardrail). Eager-globbed.
-//   process.ts  — pure async process(input, opts) => Promise<ToolResult>. Lazy.
-//   Tool.svelte — UI (usually <ToolScaffold spec={…}>). Lazy.
-//   index.ts    — default export ToolModule { spec, load, process }. Lazy.
+//   spec.ts     - metadata ONLY (TYPES-ONLY imports; §R4 guardrail). Eager-globbed.
+//   process.ts  - pure async process(input, opts) => Promise<ToolResult>. Lazy.
+//   Tool.svelte - UI (usually <ToolScaffold spec={…}>). Lazy.
+//   index.ts    - default export ToolModule { spec, load, process }. Lazy.
 //
 // Adding a tool = drop a folder. Removing = delete it. No registry edits.
 
@@ -70,7 +70,7 @@ export interface ToolSpec {
   name: string;
   desc: string;
   flagship?: boolean;
-  /** Curated highlight — sorts into the featured row and shows a marker. */
+  /** Curated highlight - sorts into the featured row and shows a marker. */
   featured?: boolean;
   span?: 1 | 2;
   /** Set => external tile (e.g. SPLICE). No route, no process, excluded from chains. */

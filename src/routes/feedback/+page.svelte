@@ -71,7 +71,7 @@
     } catch {
       it.score -= delta;
       voted[it.id] = was;
-      flash('Vote failed — try again.');
+      flash('Vote failed - try again.');
     }
   }
 
@@ -104,7 +104,7 @@
 </script>
 
 <svelte:head>
-  <title>Feedback — Bento</title>
+  <title>Feedback - Bento</title>
 </svelte:head>
 
 <div class="panel">

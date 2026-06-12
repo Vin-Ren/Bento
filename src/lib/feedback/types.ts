@@ -1,4 +1,4 @@
-// Published /v1 contract types — standalone (no imports) so it copies as one
+// Published /v1 contract types - standalone (no imports) so it copies as one
 // file into each consumer app.
 export type FeedbackType = 'bug' | 'feature';
 export type FeedbackStatus = 'open' | 'planned' | 'progress' | 'shipped';
