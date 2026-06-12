@@ -67,6 +67,8 @@ pnpm dev
 pnpm check        # svelte-check (types)
 pnpm lint         # prettier + eslint
 pnpm test         # vitest (pure-logic units)
+pnpm test:e2e     # playwright (launcher, deep-link routing, real client-side processing)
+                  # first run: npx playwright install chromium
 pnpm build        # prerenders /, /t/<id> (minus external), /feedback
 ```
 
