@@ -9,12 +9,34 @@
   type Ecc = 'L' | 'M' | 'Q' | 'H';
   const MAX_LOGO = 0.25; // logo never covers more than 25% — keeps it scannable
 
-  // ── editable state ──
+  // ── style presets ── each sets the full colour/gradient/frame combo at once.
+  interface Preset {
+    name: string;
+    fg: string;
+    bg: string;
+    grad?: [string, string];
+    frame?: string;
+  }
+  const PRESETS: Preset[] = [
+    { name: 'Bento', fg: '#1a1a1a', bg: '#f4f2ee' },
+    { name: 'Classic', fg: '#000000', bg: '#ffffff' },
+    { name: 'Midnight', fg: '#e8e8e8', bg: '#15171c' },
+    { name: 'Sunset', fg: '#e52e71', bg: '#ffffff', grad: ['#ff8a00', '#e52e71'] },
+    { name: 'Ocean', fg: '#1a3fb0', bg: '#ffffff', grad: ['#13b0a5', '#1a3fb0'] },
+    { name: 'Framed', fg: '#1a1a1a', bg: '#ffffff', frame: '#1a1a1a' }
+  ];
+
+  // ── editable state (defaults to the site palette) ──
   let text = $state('https://');
   let ecc = $state<Ecc>('M');
-  let fg = $state('#111111');
-  let bg = $state('#ffffff');
+  let fg = $state('#1a1a1a');
+  let bg = $state('#f4f2ee');
   let transparent = $state(false);
+  let useGradient = $state(false);
+  let gradFrom = $state('#ff8a00');
+  let gradTo = $state('#e52e71');
+  let frameOn = $state(false);
+  let frameColor = $state('#1a1a1a');
   let size = $state(512);
   let margin = $state(2);
   let logoFile = $state<File | null>(null);
@@ -27,19 +49,39 @@
   let QR: typeof QRCodeType | null = $state(null);
   let logoBitmap = $state<ImageBitmap | null>(null);
 
-  // With a logo on top, force the highest error correction so the occluded
-  // modules can still be recovered by a scanner.
+  // A logo forces ECC-H so the occluded modules still recover.
   const effEcc = $derived<Ecc>(logoFile ? 'H' : ecc);
-  const light = $derived(transparent ? '#00000000' : bg);
+  const light = $derived(transparent && !frameOn ? '#00000000' : bg);
+  const activePreset = $derived(
+    PRESETS.find(
+      (p) =>
+        p.fg === fg &&
+        p.bg === bg &&
+        !!p.grad === useGradient &&
+        (!p.grad || (p.grad[0] === gradFrom && p.grad[1] === gradTo)) &&
+        !!p.frame === frameOn
+    )?.name ?? null
+  );
 
-  // Lazy-load the encoder once.
+  function applyPreset(p: Preset) {
+    fg = p.fg;
+    bg = p.bg;
+    transparent = false;
+    useGradient = !!p.grad;
+    if (p.grad) {
+      gradFrom = p.grad[0];
+      gradTo = p.grad[1];
+    }
+    frameOn = !!p.frame;
+    if (p.frame) frameColor = p.frame;
+  }
+
   $effect(() => {
     import('qrcode').then((m) => {
       QR = m.default;
     });
   });
 
-  // Decode the logo (if any) to a bitmap for compositing.
   $effect(() => {
     const f = logoFile;
     if (!f) {
@@ -59,14 +101,20 @@
     };
   });
 
-  // Re-render the preview whenever anything changes. Read every dependency up
-  // front (synchronously) so the effect tracks them across the async draw.
+  // Re-render on any change. Read every dependency synchronously so the effect
+  // tracks them across the async draw.
   $effect(() => {
     const o = {
       text: text.trim(),
       ecc: effEcc,
       fg,
-      light,
+      bg,
+      transparent,
+      useGradient,
+      gradFrom,
+      gradTo,
+      frameOn,
+      frameColor,
       size,
       margin,
       scale: Math.min(MAX_LOGO, logoScale)
@@ -76,44 +124,97 @@
     draw(o);
   });
 
-  async function draw(o: {
+  type DrawOpts = {
     text: string;
     ecc: Ecc;
     fg: string;
-    light: string;
+    bg: string;
+    transparent: boolean;
+    useGradient: boolean;
+    gradFrom: string;
+    gradTo: string;
+    frameOn: boolean;
+    frameColor: string;
     size: number;
     margin: number;
     scale: number;
-  }) {
+  };
+
+  async function draw(o: DrawOpts) {
     if (!QR || !canvasEl) return;
-    const ctx = canvasEl.getContext('2d');
     if (!o.text) {
-      canvasEl.width = o.size;
-      canvasEl.height = o.size;
-      ctx?.clearRect(0, 0, o.size, o.size);
+      const ctx = canvasEl.getContext('2d');
+      ctx?.clearRect(0, 0, canvasEl.width, canvasEl.height);
       error = null;
       return;
     }
     try {
-      await QR.toCanvas(canvasEl, o.text, {
+      // 1. Render the modules to an offscreen canvas as black-on-transparent (an
+      //    alpha mask we can fill with any colour or gradient).
+      const off = document.createElement('canvas');
+      await QR.toCanvas(off, o.text, {
         errorCorrectionLevel: o.ecc,
         margin: o.margin,
         width: o.size,
-        color: { dark: o.fg, light: o.light }
+        color: { dark: '#000000', light: '#00000000' }
       });
-      if (logoBitmap && ctx) {
-        const s = canvasEl.width;
-        const box = Math.round(s * o.scale);
-        const pad = Math.round(box * 0.12);
-        // Light backing so the logo reads cleanly over dark modules.
-        ctx.fillStyle = transparent ? '#ffffff' : bg;
+
+      const pad = o.frameOn ? Math.round(o.size * 0.08) : 0;
+      const total = o.size + pad * 2;
+      canvasEl.width = total;
+      canvasEl.height = total;
+      const ctx = canvasEl.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, total, total);
+
+      // 2. Background + frame band.
+      if (o.frameOn) {
+        ctx.fillStyle = o.frameColor;
+        ctx.fillRect(0, 0, total, total);
+      }
+      if (!o.transparent) {
+        ctx.fillStyle = o.bg;
+        ctx.fillRect(pad, pad, o.size, o.size);
+      }
+
+      // 3. Foreground fill (solid or gradient) masked by the module alpha.
+      const fill = document.createElement('canvas');
+      fill.width = o.size;
+      fill.height = o.size;
+      const fctx = fill.getContext('2d')!;
+      if (o.useGradient) {
+        const g = fctx.createLinearGradient(0, 0, o.size, o.size);
+        g.addColorStop(0, o.gradFrom);
+        g.addColorStop(1, o.gradTo);
+        fctx.fillStyle = g;
+      } else {
+        fctx.fillStyle = o.fg;
+      }
+      fctx.fillRect(0, 0, o.size, o.size);
+      fctx.globalCompositeOperation = 'destination-in';
+      fctx.drawImage(off, 0, 0);
+      ctx.drawImage(fill, pad, pad);
+
+      // 4. Centre logo.
+      if (logoBitmap) {
+        const box = Math.round(o.size * o.scale);
+        const lpad = Math.round(box * 0.12);
+        const cx = pad + o.size / 2;
+        const cy = pad + o.size / 2;
+        ctx.fillStyle = o.transparent ? '#ffffff' : o.bg;
         ctx.beginPath();
-        ctx.roundRect((s - box) / 2 - pad, (s - box) / 2 - pad, box + pad * 2, box + pad * 2, pad);
+        ctx.roundRect(
+          cx - box / 2 - lpad,
+          cy - box / 2 - lpad,
+          box + lpad * 2,
+          box + lpad * 2,
+          lpad
+        );
         ctx.fill();
-        const scale = Math.min(box / logoBitmap.width, box / logoBitmap.height);
-        const lw = logoBitmap.width * scale;
-        const lh = logoBitmap.height * scale;
-        ctx.drawImage(logoBitmap, (s - lw) / 2, (s - lh) / 2, lw, lh);
+        const sc = Math.min(box / logoBitmap.width, box / logoBitmap.height);
+        const lw = logoBitmap.width * sc;
+        const lh = logoBitmap.height * sc;
+        ctx.drawImage(logoBitmap, cx - lw / 2, cy - lh / 2, lw, lh);
       }
       error = null;
     } catch (e) {
@@ -161,30 +262,52 @@
     });
   }
 
-  async function downloadSvg() {
-    if (!QR || !text.trim()) return;
+  async function buildSvg(): Promise<string> {
+    if (!QR) return '';
+    const darkColor = useGradient ? '#000000' : fg;
     let svg = await QR.toString(text.trim(), {
       type: 'svg',
       errorCorrectionLevel: effEcc,
       margin,
-      color: { dark: fg, light }
+      color: { dark: darkColor, light }
     });
-    // Embed the logo as a centered <image> so the vector export matches the preview.
-    if (logoFile) {
-      const m = /viewBox="0 0 (\d+(?:\.\d+)?) /.exec(svg);
-      const n = m ? parseFloat(m[1]) : 0;
-      if (n) {
-        const box = n * Math.min(MAX_LOGO, logoScale);
-        const x = (n - box) / 2;
-        const pad = box * 0.12;
-        const dataUrl = await fileToDataUrl(logoFile);
-        const overlay =
-          `<rect x="${x - pad}" y="${x - pad}" width="${box + pad * 2}" height="${box + pad * 2}" rx="${pad}" fill="${transparent ? '#ffffff' : bg}"/>` +
-          `<image x="${x}" y="${x}" width="${box}" height="${box}" href="${dataUrl}" preserveAspectRatio="xMidYMid meet"/>`;
-        svg = svg.replace('</svg>', overlay + '</svg>');
-      }
+    const vb = /viewBox="0 0 (\d+(?:\.\d+)?) /.exec(svg);
+    const n = vb ? parseFloat(vb[1]) : 0;
+
+    if (useGradient) {
+      const defs = `<defs><linearGradient id="qrg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${gradFrom}"/><stop offset="1" stop-color="${gradTo}"/></linearGradient></defs>`;
+      svg = svg.replace(new RegExp(`fill="${darkColor}"`, 'g'), 'fill="url(#qrg)"');
+      svg = svg.replace(/(<svg[^>]*>)/, `$1${defs}`);
     }
-    download(new Blob([svg], { type: 'image/svg+xml' }), 'qr.svg');
+
+    if (logoFile && n) {
+      const box = n * Math.min(MAX_LOGO, logoScale);
+      const x = (n - box) / 2;
+      const p = box * 0.12;
+      const dataUrl = await fileToDataUrl(logoFile);
+      const overlay =
+        `<rect x="${x - p}" y="${x - p}" width="${box + p * 2}" height="${box + p * 2}" rx="${p}" fill="${transparent ? '#ffffff' : bg}"/>` +
+        `<image x="${x}" y="${x}" width="${box}" height="${box}" href="${dataUrl}" preserveAspectRatio="xMidYMid meet"/>`;
+      svg = svg.replace('</svg>', overlay + '</svg>');
+    }
+
+    if (frameOn && n) {
+      const fp = n * 0.08;
+      const t = n + fp * 2;
+      const inner = svg.replace(/<svg[^>]*>/, '').replace('</svg>', '');
+      svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" width="${t}" height="${t}">` +
+        `<rect width="${t}" height="${t}" fill="${frameColor}"/>` +
+        `<rect x="${fp}" y="${fp}" width="${n}" height="${n}" fill="${bg}"/>` +
+        `<g transform="translate(${fp} ${fp})">${inner}</g></svg>`;
+    }
+    return svg;
+  }
+
+  async function downloadSvg() {
+    if (!QR || !text.trim()) return;
+    const svg = await buildSvg();
+    if (svg) download(new Blob([svg], { type: 'image/svg+xml' }), 'qr.svg');
   }
 </script>
 
@@ -202,6 +325,28 @@
             placeholder="https://example.com"
             spellcheck="false"
           ></textarea>
+        </div>
+      </div>
+
+      <div class="ctrl-row stack">
+        <div class="ctrl-label">Preset</div>
+        <div class="ctrl-field qr-presets">
+          {#each PRESETS as p (p.name)}
+            <button
+              type="button"
+              class="qr-preset"
+              class:on={activePreset === p.name}
+              onclick={() => applyPreset(p)}
+            >
+              <span
+                class="qr-swatch"
+                style="background:{p.grad
+                  ? `linear-gradient(135deg, ${p.grad[0]}, ${p.grad[1]})`
+                  : p.fg}; outline:2px solid {p.bg}"
+              ></span>
+              {p.name}
+            </button>
+          {/each}
         </div>
       </div>
 
@@ -225,13 +370,35 @@
       </div>
 
       <div class="ctrl-row">
-        <div class="ctrl-label">Colors</div>
+        <div class="ctrl-label">Foreground</div>
         <div class="ctrl-field qr-colors">
-          <label class="qr-color"
-            ><input type="color" bind:value={fg} aria-label="Foreground color" /><span class="mono"
-              >fg</span
-            ></label
+          {#if useGradient}
+            <label class="qr-color"
+              ><input type="color" bind:value={gradFrom} aria-label="Gradient start" /><span
+                class="mono">from</span
+              ></label
+            >
+            <label class="qr-color"
+              ><input type="color" bind:value={gradTo} aria-label="Gradient end" /><span
+                class="mono">to</span
+              ></label
+            >
+          {:else}
+            <label class="qr-color"
+              ><input type="color" bind:value={fg} aria-label="Foreground color" /><span
+                class="mono">fg</span
+              ></label
+            >
+          {/if}
+          <label class="qr-check mono"
+            ><input type="checkbox" bind:checked={useGradient} /> gradient</label
           >
+        </div>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label">Background</div>
+        <div class="ctrl-field qr-colors">
           <label class="qr-color" class:dim={transparent}
             ><input
               type="color"
@@ -243,6 +410,13 @@
           <label class="qr-check mono"
             ><input type="checkbox" bind:checked={transparent} /> transparent</label
           >
+          <label class="qr-check mono"><input type="checkbox" bind:checked={frameOn} /> frame</label
+          >
+          {#if frameOn}
+            <label class="qr-color"
+              ><input type="color" bind:value={frameColor} aria-label="Frame color" /></label
+            >
+          {/if}
         </div>
       </div>
 
@@ -261,9 +435,7 @@
       </div>
 
       <div class="ctrl-row">
-        <div class="ctrl-label">
-          Center logo<span class="ctrl-hint mono">forces ECC&nbsp;H</span>
-        </div>
+        <div class="ctrl-label">Center logo<span class="ctrl-hint mono">forces&nbsp;H</span></div>
         <div class="ctrl-field qr-logo">
           {#if logoFile}
             <span class="qr-logo-name mono">{logoFile.name}</span>
@@ -299,7 +471,7 @@
 
     <!-- live preview -->
     <figure class="qr-preview" aria-label={`${spec.name} preview`}>
-      <div class="qr-canvas-wrap" class:checker={transparent}>
+      <div class="qr-canvas-wrap" class:checker={transparent && !frameOn}>
         <canvas bind:this={canvasEl} class="qr-canvas"></canvas>
       </div>
       {#if error}
@@ -323,20 +495,53 @@
 <style>
   .qr-grid {
     display: grid;
-    grid-template-columns: 1fr minmax(220px, 280px);
-    gap: 26px;
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 240px);
+    gap: 24px;
     align-items: start;
   }
   .qr-controls {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 15px;
+    min-width: 0;
+  }
+  .qr-controls .ctrl-field {
+    min-width: 0;
   }
   .qr-text {
     width: 100%;
+    box-sizing: border-box;
     resize: vertical;
     font-family: 'IBM Plex Mono', monospace;
     font-size: 13px;
+  }
+  .qr-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .qr-preset {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: var(--border);
+    color: var(--ink);
+    font: inherit;
+    font-size: 11px;
+    padding: 4px 9px;
+    cursor: pointer;
+  }
+  .qr-preset.on {
+    background: var(--ink);
+    color: var(--cream);
+  }
+  .qr-swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex: none;
   }
   .qr-seg {
     display: inline-flex;
@@ -367,7 +572,8 @@
   .qr-colors {
     display: flex;
     align-items: center;
-    gap: 14px;
+    flex-wrap: wrap;
+    gap: 12px;
   }
   .qr-color {
     display: inline-flex;
@@ -424,11 +630,13 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+    min-width: 0;
+    position: sticky;
+    top: 16px;
   }
   .qr-canvas-wrap {
     border: var(--border);
     padding: 12px;
-    display: flex;
     background: var(--surface);
   }
   .qr-canvas-wrap.checker {
@@ -445,10 +653,12 @@
       -8px 0;
   }
   .qr-canvas {
+    display: block;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     height: auto;
     image-rendering: pixelated;
-    display: block;
   }
   .qr-cap {
     font-size: 11px;
@@ -472,6 +682,9 @@
   @media (max-width: 620px) {
     .qr-grid {
       grid-template-columns: 1fr;
+    }
+    .qr-preview {
+      position: static;
     }
   }
 </style>

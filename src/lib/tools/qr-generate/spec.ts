@@ -6,6 +6,7 @@ export const spec: ToolSpec = {
   cat: 'img',
   name: 'QR Code',
   desc: 'Encode a link or text into a customizable QR — live preview, PNG or SVG.',
+  featured: true,
   // Text-in tool: no `accepts` (nothing feeds it), but its image output chains forward.
   produces: 'img',
   chipTag: 'QR'
