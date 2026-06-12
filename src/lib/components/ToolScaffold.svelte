@@ -4,6 +4,7 @@
   import FileDropZone from './FileDropZone.svelte';
   import ResultStrip from './ResultStrip.svelte';
   import MediaPreview from './MediaPreview.svelte';
+  import TextPreview from './TextPreview.svelte';
   import SizeBar from './SizeBar.svelte';
   import Seg from './controls/Seg.svelte';
   import Range from './controls/Range.svelte';
@@ -38,6 +39,12 @@
   const filePreviewable = $derived(!spec.multiple && (fileIsImage || fileIsPdf));
   const resultIsImage = $derived(result?.cat === 'img');
   const resultIsPdf = $derived(result?.cat === 'pdf');
+  const resultIsText = $derived(
+    !!result &&
+      result.cat === null &&
+      (/\.(txt|md|markdown|csv|json|text)$/i.test(result.name) ||
+        result.blob.type.startsWith('text/'))
+  );
   const showSizeBar = $derived(!!result && !!file && !spec.multiple && result.cat !== null);
 
   // Live preview for rotate tools: the input turns as you pick angle/flip.
@@ -245,6 +252,8 @@
             <span class="ba-arrow mono">→</span>
             <MediaPreview blob={result.blob} cat={result.cat} name={result.name} label="after" />
           </div>
+        {:else if resultIsText}
+          <TextPreview blob={result.blob} name={result.name} label="result" />
         {:else}
           <MediaPreview blob={result.blob} cat={result.cat} name={result.name} label="result" />
         {/if}
