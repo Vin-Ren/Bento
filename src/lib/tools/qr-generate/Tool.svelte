@@ -41,6 +41,9 @@
   let margin = $state(2);
   let logoFile = $state<File | null>(null);
   let logoScale = $state(0.2);
+  // Opaque quiet-zone behind the logo. Off → the logo's own transparency shows the
+  // modules through (good for cut-out / transparent-PNG logos).
+  let logoBackdrop = $state(true);
 
   // ── runtime ──
   let canvasEl = $state<HTMLCanvasElement | null>(null);
@@ -117,7 +120,8 @@
       frameColor,
       size,
       margin,
-      scale: Math.min(MAX_LOGO, logoScale)
+      scale: Math.min(MAX_LOGO, logoScale),
+      backdrop: logoBackdrop
     };
     void logoBitmap;
     void QR;
@@ -138,6 +142,7 @@
     size: number;
     margin: number;
     scale: number;
+    backdrop: boolean;
   };
 
   async function draw(o: DrawOpts) {
@@ -201,16 +206,19 @@
         const lpad = Math.round(box * 0.12);
         const cx = pad + o.size / 2;
         const cy = pad + o.size / 2;
-        ctx.fillStyle = o.transparent ? '#ffffff' : o.bg;
-        ctx.beginPath();
-        ctx.roundRect(
-          cx - box / 2 - lpad,
-          cy - box / 2 - lpad,
-          box + lpad * 2,
-          box + lpad * 2,
-          lpad
-        );
-        ctx.fill();
+        // Quiet backdrop (skipped when honouring the logo's own transparency).
+        if (o.backdrop) {
+          ctx.fillStyle = o.transparent ? '#ffffff' : o.bg;
+          ctx.beginPath();
+          ctx.roundRect(
+            cx - box / 2 - lpad,
+            cy - box / 2 - lpad,
+            box + lpad * 2,
+            box + lpad * 2,
+            lpad
+          );
+          ctx.fill();
+        }
         const sc = Math.min(box / logoBitmap.width, box / logoBitmap.height);
         const lw = logoBitmap.width * sc;
         const lh = logoBitmap.height * sc;
@@ -285,8 +293,11 @@
       const x = (n - box) / 2;
       const p = box * 0.12;
       const dataUrl = await fileToDataUrl(logoFile);
+      const backdrop = logoBackdrop
+        ? `<rect x="${x - p}" y="${x - p}" width="${box + p * 2}" height="${box + p * 2}" rx="${p}" fill="${transparent ? '#ffffff' : bg}"/>`
+        : '';
       const overlay =
-        `<rect x="${x - p}" y="${x - p}" width="${box + p * 2}" height="${box + p * 2}" rx="${p}" fill="${transparent ? '#ffffff' : bg}"/>` +
+        backdrop +
         `<image x="${x}" y="${x}" width="${box}" height="${box}" href="${dataUrl}" preserveAspectRatio="xMidYMid meet"/>`;
       svg = svg.replace('</svg>', overlay + '</svg>');
     }
@@ -455,7 +466,7 @@
           <div class="ctrl-label">
             Logo size<span class="ctrl-hint mono">{Math.round(logoScale * 100)}%</span>
           </div>
-          <div class="ctrl-field">
+          <div class="ctrl-field qr-logo-size">
             <input
               class="qr-range"
               type="range"
@@ -464,6 +475,9 @@
               step="0.01"
               bind:value={logoScale}
             />
+            <label class="qr-check mono"
+              ><input type="checkbox" bind:checked={logoBackdrop} /> backdrop</label
+            >
           </div>
         </div>
       {/if}
@@ -603,6 +617,14 @@
   }
   .qr-range {
     width: 100%;
+  }
+  .qr-logo-size {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .qr-logo-size .qr-range {
+    flex: 1;
   }
   .qr-logo {
     display: flex;
