@@ -6,6 +6,7 @@ export const spec: ToolSpec = {
   cat: 'pdf',
   name: 'Merge PDF',
   desc: 'Combine multiple PDFs into one ordered file.',
+  featured: true,
   accepts: ['pdf'],
   produces: 'pdf',
   accept: '.pdf,application/pdf',

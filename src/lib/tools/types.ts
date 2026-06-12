@@ -70,6 +70,8 @@ export interface ToolSpec {
   name: string;
   desc: string;
   flagship?: boolean;
+  /** Curated highlight — sorts into the featured row and shows a marker. */
+  featured?: boolean;
   span?: 1 | 2;
   /** Set => external tile (e.g. SPLICE). No route, no process, excluded from chains. */
   external?: string;

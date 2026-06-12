@@ -234,6 +234,22 @@ body {
   font-size: 11px;
   letter-spacing: 0.06em;
   color: var(--muted);
+  margin-left: auto;
+}
+/* Featured highlight: a quiet ★ tag by the kicker + a top accent rule. */
+.cell-feat {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin-left: 10px;
+}
+.cell.featured {
+  box-shadow: inset 0 2px 0 0 var(--ink);
+}
+.cell.featured:hover .cell-feat,
+.cell.featured.active .cell-feat {
+  color: var(--cream);
 }
 .cell-divider {
   height: 1px;
@@ -2094,9 +2110,11 @@ body {
   padding: 0;
   white-space: nowrap;
 }
+.tb-foot-link {
+  text-decoration: none;
+}
 .tb-foot-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--muted);
 }
 
 /* ============================================================

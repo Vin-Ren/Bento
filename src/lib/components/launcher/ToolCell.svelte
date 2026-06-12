@@ -33,6 +33,7 @@
 <a
   class="cell"
   class:span2={tool.span === 2}
+  class:featured={tool.featured}
   class:active
   {href}
   target={external ? '_blank' : undefined}
@@ -43,6 +44,7 @@
 >
   <div class="cell-top">
     <span class="cell-kicker">{cat.label}</span>
+    {#if tool.featured}<span class="cell-feat mono">★ featured</span>{/if}
     <span class="cell-index">{String(index + 1).padStart(2, '0')}</span>
   </div>
   <div class="cell-divider"></div>

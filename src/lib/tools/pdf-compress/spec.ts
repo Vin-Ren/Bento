@@ -5,6 +5,7 @@ export const spec: ToolSpec = {
   cat: 'pdf',
   name: 'Compress PDF',
   desc: 'Shrink file size while preserving quality.',
+  featured: true,
   accepts: ['pdf'],
   produces: 'pdf',
   accept: '.pdf,application/pdf',

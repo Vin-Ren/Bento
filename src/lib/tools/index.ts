@@ -33,6 +33,8 @@ function buildSpecs(): ToolSpec[] {
   // Flagships first, then by category (pdf → img → vid), then by name.
   return out.sort((a, b) => {
     if (!!a.flagship !== !!b.flagship) return a.flagship ? -1 : 1;
+    // Featured tools cluster into a prominent row right under the flagship.
+    if (!!a.featured !== !!b.featured) return a.featured ? -1 : 1;
     const c = CAT_ORDER.indexOf(a.cat) - CAT_ORDER.indexOf(b.cat);
     return c !== 0 ? c : a.name.localeCompare(b.name);
   });

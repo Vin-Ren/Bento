@@ -4,15 +4,7 @@ import { SPECS, CATS } from './tools';
 
 // Roadmap of next tools — shipped ones auto-drop below, so this list always
 // reflects real upcoming targets.
-const ROADMAP = [
-  'Image to PDF',
-  'Crop Image',
-  'OCR scan',
-  'QR Generator',
-  'PDF to Word',
-  'Trim Audio',
-  'GIF Maker'
-];
+const ROADMAP = ['OCR scan', 'QR Generator', 'Trim Audio', 'GIF Maker'];
 
 /** Suggested next tools (the faint "incoming" hint), minus anything shipped. */
 export const SUGGESTED = ROADMAP.filter(

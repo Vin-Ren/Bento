@@ -5,6 +5,7 @@ export const spec: ToolSpec = {
   cat: 'img',
   name: 'Remove Background',
   desc: 'Cut the subject from its backdrop.',
+  featured: true,
   accepts: ['img'],
   produces: 'img',
   accept: 'image/*',
