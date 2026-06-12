@@ -10,6 +10,7 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 - SVG to Raster, Favicon Set
 - OCR Scan (tesseract.js, self-hosted English LSTM; images + PDFs)
 - Featured-tool highlighting (Compress/Merge PDF, Remove Background)
+- QR Code generator (bespoke text-in UI, live preview, logo overlay, PNG/SVG/copy)
 
 ## Next up (good value, moderate risk)
 
@@ -26,8 +27,6 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 - **Batch mode** — run one tool over N files, zip the results. Biggest UX multiplier,
   but changes the `process`/ToolScaffold contract (single-file today). Needs a design
   pass. Value: high · Risk: high.
-- **QR generator** — high demand, but it's **text-in → image-out**, which breaks the
-  file-drop model; needs a bespoke non-file UI. Value: high · Risk: med-high.
 
 ## Media (new direction — Bento gets light media tools, SPLICE stays the editor)
 

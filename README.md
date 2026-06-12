@@ -54,6 +54,7 @@ processing lib into the landing bundle.
 | Rotate / Flip Image               | Canvas API                                  | img                |
 | SVG to Raster                     | Canvas API                                  | png/webp/jpg       |
 | Favicon Set                       | Canvas API + fflate (.ico packer)           | zip                |
+| QR Code                           | qrcode (bespoke UI, live preview + logo)    | png/svg            |
 | Remove Background                 | @imgly/background-removal (local inference) | png                |
 | Video Editor                      | external → SPLICE                           | —                  |
 
