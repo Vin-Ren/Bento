@@ -3,10 +3,9 @@ import type { ToolSpec } from '../types';
 
 export const spec: ToolSpec = {
   id: 'img-to-pdf',
-  cat: 'pdf',
+  cat: 'img',
   name: 'Image to PDF',
   desc: 'Combine images into a single ordered PDF.',
-  span: 2,
   accepts: ['img'],
   produces: 'pdf',
   accept: 'image/*',

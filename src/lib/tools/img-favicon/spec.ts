@@ -6,7 +6,6 @@ export const spec: ToolSpec = {
   cat: 'img',
   name: 'Favicon Set',
   desc: 'Turn an image into a full favicon kit — .ico, PNGs, manifest snippet.',
-  span: 2,
   accepts: ['img'],
   produces: 'archive',
   accept: 'image/*',
