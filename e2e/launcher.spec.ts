@@ -11,16 +11,25 @@ test.describe('launcher', () => {
 
   test('search filters the grid', async ({ page }) => {
     await page.goto('/');
-    await page.getByPlaceholder('Search tools').fill('compress');
+    // Re-fill until a non-matching tool drops out: that (not the matching tool, which
+    // also shows in the pre-hydration unfiltered grid) confirms the filter has wired.
+    await expect(async () => {
+      await page.getByPlaceholder('Search tools').fill('compress');
+      await expect(page.locator('.cell', { hasText: 'Merge PDF' })).toHaveCount(0, {
+        timeout: 1000
+      });
+    }).toPass();
     await expect(page.locator('.cell', { hasText: 'Compress PDF' })).toBeVisible();
-    // A clearly non-matching tool drops out.
-    await expect(page.locator('.cell', { hasText: 'Merge PDF' })).toHaveCount(0);
   });
 
   test('a no-match search shows the empty state', async ({ page }) => {
     await page.goto('/');
-    await page.getByPlaceholder('Search tools').fill('zzzznotatool');
-    await expect(page.locator('.bento-empty')).toBeVisible();
+    // Re-fill until it sticks - guards against the keystroke landing before
+    // Svelte hydration has wired the search input's reactive filter.
+    await expect(async () => {
+      await page.getByPlaceholder('Search tools').fill('zzzznotatool');
+      await expect(page.locator('.bento-empty')).toBeVisible({ timeout: 1000 });
+    }).toPass();
   });
 
   test('category filter narrows to one type', async ({ page }) => {

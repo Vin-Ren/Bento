@@ -10,13 +10,16 @@
     name,
     meta,
     cat,
-    blob
+    blob,
+    onUse
   }: {
     name: string;
     meta?: string;
     cat: Cat | null;
-    /** The real output bytes (already filed to the bench by the caller). */
+    /** The real output bytes (filed to the bench by the caller, or via onUse). */
     blob: Blob;
+    /** Live tools defer bench capture to here — called when the user acts on the result. */
+    onUse?: () => void;
   } = $props();
 
   let menuOpen = $state(false);
@@ -24,9 +27,15 @@
 
   async function chainTo(toolId: string) {
     menuOpen = false;
+    onUse?.();
     const file = new File([blob], name, { type: blob.type });
     bench.pending = { toolId, file };
     await goto(`${base}/t/${toolId}`);
+  }
+
+  function downloadResult() {
+    onUse?.();
+    download(blob, name);
   }
 </script>
 
@@ -50,6 +59,6 @@
         {/if}
       </div>
     {/if}
-    <button class="btn" onclick={() => download(blob, name)}>↓ Download</button>
+    <button class="btn" onclick={downloadResult}>↓ Download</button>
   </div>
 </div>

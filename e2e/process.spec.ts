@@ -12,8 +12,8 @@ test.describe('processing (client-side, no upload)', () => {
     await expect(page.locator('.file-chip')).toBeVisible();
 
     // Convert to JPG - headless Chromium can't always encode WebP/AVIF (the default).
+    // img-convert is a live tool: picking the format auto-runs, no Convert button.
     await page.getByRole('button', { name: 'JPG', exact: true }).click();
-    await page.getByRole('button', { name: 'Convert', exact: true }).click();
 
     const result = page.locator('.result');
     await expect(result).toBeVisible({ timeout: 20_000 });
@@ -42,7 +42,6 @@ test.describe('processing (client-side, no upload)', () => {
       .locator('input[type="file"]')
       .setInputFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: tinyPng() });
     await page.getByRole('button', { name: 'JPG', exact: true }).click();
-    await page.getByRole('button', { name: 'Convert', exact: true }).click();
     await expect(page.locator('.result')).toBeVisible({ timeout: 20_000 });
 
     const downloadPromise = page.waitForEvent('download');

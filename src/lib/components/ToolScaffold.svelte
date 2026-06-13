@@ -26,6 +26,8 @@
   let result = $state<ToolResult | null>(null);
   let error = $state<string | null>(null);
   let status = $state(''); // aria-live text
+  let committed = $state(false); // current result already filed to the bench?
+  let runSeq = 0; // run token: ignore completions superseded by a newer run
 
   const file = $derived(files[0] ?? null);
   const oversized = $derived(files.some((f) => f.size > SIZE_WARN));
@@ -71,7 +73,10 @@
   }
 
   function setVal(key: string, value: unknown) {
-    reset();
+    // Live tools keep the last preview on screen while recomputing (no flash);
+    // button tools wipe it so the result always reflects the current settings.
+    if (spec.live) error = null;
+    else reset();
     const next = { ...vals, [key]: value };
     vals = spec.derive ? { ...next, ...spec.derive(key, value, next) } : next;
   }
@@ -86,11 +91,28 @@
     reset();
   }
 
-  async function run() {
+  /** File the current result onto the bench, once (guarded against re-download). */
+  async function commitToBench() {
+    if (committed || !result) return;
+    committed = true;
+    await bench.add({
+      name: result.name,
+      meta: result.meta,
+      cat: result.cat,
+      size: result.blob.size,
+      fromTool: spec.name,
+      fromToolId: spec.id,
+      blob: result.blob
+    });
+  }
+
+  // keepPrev: hold the previous preview visible during a live recompute.
+  async function execute(commit: boolean, keepPrev = false) {
     if (!file) return;
+    const seq = ++runSeq;
     busy = true;
     error = null;
-    result = null;
+    if (!keepPrev) result = null;
     progress = -1;
     status = 'Working…';
     try {
@@ -99,30 +121,43 @@
         {
           values: vals,
           onProgress: (f, note) => {
+            if (seq !== runSeq) return;
             progress = f;
             if (note) status = note;
           }
         }
       );
+      if (seq !== runSeq) return; // superseded by a newer run
       result = r;
+      committed = false;
       status = `${r.name} ready`;
-      await bench.add({
-        name: r.name,
-        meta: r.meta,
-        cat: r.cat,
-        size: r.blob.size,
-        fromTool: spec.name,
-        fromToolId: spec.id,
-        blob: r.blob
-      });
+      if (commit) await commitToBench();
     } catch (e) {
+      if (seq !== runSeq) return;
       error = e instanceof Error ? e.message : 'Something went wrong.';
+      result = null;
       status = `Error: ${error}`;
     } finally {
-      busy = false;
-      progress = 0;
+      if (seq === runSeq) {
+        busy = false;
+        progress = 0;
+      }
     }
   }
+
+  // Explicit button (heavy tools): run, then file straight to the bench.
+  const run = () => execute(true);
+
+  // Live tools: debounce-run on file/control changes; bench capture deferred to
+  // an explicit Download / Send-to (commitToBench via ResultStrip).
+  $effect(() => {
+    if (!spec.live) return;
+    void files; // track input + control changes
+    void vals;
+    if (!file) return;
+    const t = setTimeout(() => void execute(false, true), 200);
+    return () => clearTimeout(t);
+  });
 </script>
 
 <div class="fade-in">
@@ -229,10 +264,18 @@
     {/if}
 
     <div class="btn-row">
-      <button class="btn btn-primary" disabled={busy} onclick={run}>
-        {busy ? 'Working…' : (spec.action ?? 'Run')}
-      </button>
-      <span class="btn-note mono">{spec.note ? spec.note(vals) : formatSize(file.size)}</span>
+      {#if !spec.live}
+        <button class="btn btn-primary" disabled={busy} onclick={run}>
+          {busy ? 'Working…' : (spec.action ?? 'Run')}
+        </button>
+      {/if}
+      <span class="btn-note mono"
+        >{busy && spec.live
+          ? 'updating…'
+          : spec.note
+            ? spec.note(vals)
+            : formatSize(file.size)}</span
+      >
     </div>
 
     {#if busy}
@@ -276,7 +319,13 @@
           <SizeBar inputBytes={file.size} outputBytes={result.blob.size} />
         {/if}
       </div>
-      <ResultStrip name={result.name} meta={result.meta} cat={result.cat} blob={result.blob} />
+      <ResultStrip
+        name={result.name}
+        meta={result.meta}
+        cat={result.cat}
+        blob={result.blob}
+        onUse={spec.live ? commitToBench : undefined}
+      />
     {/if}
   {/if}
 </div>

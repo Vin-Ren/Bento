@@ -101,9 +101,7 @@ test.describe('functional - rotate actually rotates', () => {
       .setInputFiles({ name: 'rect.png', mimeType: 'image/png', buffer: wideRectPng() });
     await expect(page.locator('.file-chip')).toBeVisible();
 
-    // Default angle is 90°; a 16×8 image becomes 8×16.
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
-
+    // img-rotate is live: default angle 90° auto-runs, turning a 16×8 image into 8×16.
     const result = page.locator('.result');
     await expect(result).toBeVisible({ timeout: 20_000 });
     await expect(result).toContainText('8×16');

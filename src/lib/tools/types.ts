@@ -93,6 +93,13 @@ export interface ToolSpec {
   controls?: Control[];
   /** Primary action button label, e.g. "Compress PDF". */
   action?: string;
+  /**
+   * Cheap, instant tools (Canvas etc.): debounce-run process() on file-add and
+   * control changes so the result previews live — no button press. The output is
+   * filed to the bench only on an explicit Download / Send-to, not every tweak.
+   * Leave off for heavy engines (ghostscript/OCR/remove-bg/ffmpeg).
+   */
+  live?: boolean;
   /** Allow more than one input file (e.g. merge). */
   multiple?: boolean;
   /** Optional dynamic button note. Pure function, no heavy imports (§R4). */

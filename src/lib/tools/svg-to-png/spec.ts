@@ -12,6 +12,7 @@ export const spec: ToolSpec = {
   accept: '.svg,image/svg+xml',
   chipTag: 'SVG',
   action: 'Rasterize',
+  live: true,
   defaults: { width: 1024, fmt: 'png', bg: 'transparent' },
   controls: [
     { key: 'width', type: 'range', label: 'Width', min: 32, max: 4096, step: 16, unit: 'px' },

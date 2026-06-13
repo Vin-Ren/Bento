@@ -10,6 +10,7 @@ export const spec: ToolSpec = {
   accept: 'image/*',
   chipTag: 'IMG',
   action: 'Resize',
+  live: true,
   defaults: { preset: '1280', w: 1280, h: 0, lock: true },
   controls: [
     {

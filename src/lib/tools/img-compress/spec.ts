@@ -10,6 +10,7 @@ export const spec: ToolSpec = {
   accept: 'image/*',
   chipTag: 'IMG',
   action: 'Compress',
+  live: true,
   defaults: { quality: 72, format: 'keep' },
   controls: [
     { key: 'quality', type: 'range', label: 'Quality', min: 30, max: 95, unit: '%' },

@@ -11,6 +11,7 @@ export const spec: ToolSpec = {
   accept: 'image/*',
   chipTag: 'IMG',
   action: 'Apply',
+  live: true,
   defaults: { angle: '90', flip: 'none' },
   controls: [
     {

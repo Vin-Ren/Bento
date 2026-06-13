@@ -10,6 +10,7 @@ export const spec: ToolSpec = {
   accept: 'image/*',
   chipTag: 'IMG',
   action: 'Convert',
+  live: true,
   defaults: { to: 'webp', quality: 82 },
   controls: [
     {
