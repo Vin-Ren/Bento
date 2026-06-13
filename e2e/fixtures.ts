@@ -95,6 +95,36 @@ export function makeRectPng(w: number, h: number, [r, g, b, a] = [80, 120, 200, 
   ]);
 }
 
+/**
+ * A tiny mono 16-bit PCM WAV (`seconds` long, default 0.4s @ 8 kHz) holding a
+ * quiet sine tone. Decodable by both the browser (HTMLAudioElement metadata) and
+ * ffmpeg, so it exercises the real audio pipeline with no binary fixture or
+ * system ffmpeg. Built by hand: RIFF/WAVE + fmt + data chunks.
+ */
+export function makeWav(seconds = 0.4, rate = 8000): Buffer {
+  const samples = Math.floor(seconds * rate);
+  const data = Buffer.alloc(samples * 2);
+  for (let i = 0; i < samples; i++) {
+    const v = Math.round(Math.sin((i / rate) * 2 * Math.PI * 440) * 8000);
+    data.writeInt16LE(v, i * 2);
+  }
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16); // PCM fmt chunk size
+  header.writeUInt16LE(1, 20); // audio format = PCM
+  header.writeUInt16LE(1, 22); // channels
+  header.writeUInt32LE(rate, 24); // sample rate
+  header.writeUInt32LE(rate * 2, 28); // byte rate
+  header.writeUInt16LE(2, 32); // block align
+  header.writeUInt16LE(16, 34); // bits per sample
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]);
+}
+
 /** A minimal valid one-page PDF - enough for pdf-lib/pdfjs to open and render. */
 export function makePdf(): Buffer {
   const objs = [

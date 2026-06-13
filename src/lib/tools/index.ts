@@ -20,7 +20,7 @@ function idFromKey(key: string): string {
   return key.split('/')[1];
 }
 
-const CAT_ORDER: Cat[] = ['pdf', 'img', 'vid'];
+const CAT_ORDER: Cat[] = ['pdf', 'img', 'vid', 'aud'];
 
 function buildSpecs(): ToolSpec[] {
   const out: ToolSpec[] = [];
@@ -59,7 +59,8 @@ export const ROUTABLE_IDS: string[] = SPECS.filter((s) => !s.external).map((s) =
 export const CATS: Record<Cat, { label: string }> = {
   pdf: { label: 'PDF' },
   img: { label: 'Image' },
-  vid: { label: 'Video' }
+  vid: { label: 'Video' },
+  aud: { label: 'Audio' }
 };
 export const PRESENT_CATS: Cat[] = CAT_ORDER.filter((c) => SPECS.some((s) => s.cat === c));
 

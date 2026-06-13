@@ -36,7 +36,9 @@
   );
   const isAudio = $derived(
     !isVideo &&
-      (/\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)$/i.test(name) || blob.type.startsWith('audio/'))
+      (cat === 'aud' ||
+        /\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)$/i.test(name) ||
+        blob.type.startsWith('audio/'))
   );
 
   let imgUrl = $state<string | null>(null);

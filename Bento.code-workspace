@@ -1,14 +1,14 @@
 {
-	"folders": [
-		{
-			"path": "."
-		},
-		{
-			"path": "../BentoFeedback"
-		},
-		{
-			"path": "../Splice"
-		}
-	],
-	"settings": {}
+  "folders": [
+    {
+      "path": "."
+    },
+    {
+      "path": "../BentoFeedback"
+    },
+    {
+      "path": "../Splice"
+    }
+  ],
+  "settings": {}
 }

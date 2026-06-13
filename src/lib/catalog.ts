@@ -4,7 +4,7 @@ import { SPECS, CATS } from './tools';
 
 // Roadmap of next tools - shipped ones auto-drop below, so this list always
 // reflects real upcoming targets.
-const ROADMAP = ['GIF Maker', 'Compress Video', 'Audio Editor'];
+const ROADMAP = ['Reorder PDF', 'Extract Audio', 'QR Reader'];
 
 /** Suggested next tools (the faint "incoming" hint), minus anything shipped. */
 export const SUGGESTED = ROADMAP.filter(

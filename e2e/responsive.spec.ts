@@ -1,9 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { wideRectPng, makePdf } from './fixtures';
+import { wideRectPng, makePdf, makeWav } from './fixtures';
 
 // Every routable tool, with the kind of fixture it accepts so we can drive it to
 // the controls state (where most overflow lives) without running heavy processing.
-const TOOLS: { id: string; fixture?: 'png' | 'pdf' }[] = [
+const TOOLS: { id: string; fixture?: 'png' | 'pdf' | 'wav' }[] = [
+  { id: 'aud-edit', fixture: 'wav' },
+  { id: 'gif-make', fixture: 'png' },
   { id: 'img-compress', fixture: 'png' },
   { id: 'img-convert', fixture: 'png' },
   { id: 'img-crop', fixture: 'png' },
@@ -26,11 +28,13 @@ const TOOLS: { id: string; fixture?: 'png' | 'pdf' }[] = [
   { id: 'svg-to-png' }
 ];
 
-async function setFixture(page: Page, kind: 'png' | 'pdf') {
+async function setFixture(page: Page, kind: 'png' | 'pdf' | 'wav') {
   const file =
     kind === 'pdf'
       ? { name: 'doc.pdf', mimeType: 'application/pdf', buffer: makePdf() }
-      : { name: 'rect.png', mimeType: 'image/png', buffer: wideRectPng() };
+      : kind === 'wav'
+        ? { name: 'tone.wav', mimeType: 'audio/wav', buffer: makeWav() }
+        : { name: 'rect.png', mimeType: 'image/png', buffer: wideRectPng() };
   await page.locator('input[type="file"]').first().setInputFiles(file);
 }
 

@@ -7,6 +7,7 @@ export function catFromName(name: string): Cat | null {
   if (ext === 'pdf') return 'pdf';
   if (['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif'].includes(ext)) return 'img';
   if (['mp4', 'mov', 'mkv', 'webm', 'm4v'].includes(ext)) return 'vid';
+  if (['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'flac', 'opus'].includes(ext)) return 'aud';
   return null; // zips, archives - not a single re-feedable file
 }
 

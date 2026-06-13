@@ -1,7 +1,7 @@
 # Bento
 
-A personal bench of file tools — PDF and image utilities that run **entirely in your
-browser**. Nothing is uploaded. Built as a fully static, code-split SvelteKit app.
+A personal bench of file tools — PDF, image, and light media utilities that run **entirely
+in your browser**. Nothing is uploaded. Built as a fully static, code-split SvelteKit app.
 
 Live model: a bento launcher → a 720px work column per tool → **The Bench** (a drawer that
 captures every output and chains it into the next compatible tool) → a **Feedback** view
@@ -13,8 +13,9 @@ as an external tile.
 - **SvelteKit 2 + Svelte 5 (runes) + TypeScript (strict)** on `adapter-static` → deploys to
   any static host (Cloudflare Pages, Vercel). No server, no DB.
 - Processing libs, lazy-loaded per tool: `pdf-lib`, `pdfjs-dist`, `@jspawn/ghostscript-wasm`
-  (Web Worker), `@imgly/background-removal`, `tesseract.js` (OCR), Canvas API, `fflate`
-  (zip), `idb-keyval`. Ghostscript and tesseract are **self-hosted** under `static/`
+  (Web Worker), `@imgly/background-removal`, `tesseract.js` (OCR), `ffmpeg.wasm` (video +
+  audio), `gifenc` (GIF), Canvas API, `fflate` (zip), `idb-keyval`. Ghostscript, tesseract,
+  and the ffmpeg cores are **self-hosted** under `static/`
   (vendored on install) — no third-party requests at runtime.
 - Self-hosted IBM Plex fonts. No third-party requests at runtime.
 
@@ -56,6 +57,9 @@ processing lib into the landing bundle.
 | Favicon Set                       | Canvas API + fflate (.ico packer)           | zip                |
 | QR Code                           | qrcode (bespoke UI, live preview + logo)    | png/svg            |
 | Remove Background                 | @imgly/background-removal (local inference) | png                |
+| GIF Maker                         | gifenc (images → animated GIF)              | gif                |
+| Compress Video                    | ffmpeg.wasm (H.264, COOP/COEP isolated)     | mp4                |
+| Audio Editor                      | ffmpeg.wasm (trim/gain/fade/convert)        | mp3/wav/m4a/ogg    |
 | Video Editor                      | external → SPLICE                           | —                  |
 
 ## Develop

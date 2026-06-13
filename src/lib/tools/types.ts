@@ -10,7 +10,7 @@
 
 import type { Component } from 'svelte';
 
-export type Cat = 'pdf' | 'img' | 'vid';
+export type Cat = 'pdf' | 'img' | 'vid' | 'aud';
 
 /** What a tool's result feeds next in the chain graph. `null` = terminal. */
 export type Produces = Cat | 'archive' | null;

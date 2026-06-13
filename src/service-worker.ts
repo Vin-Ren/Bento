@@ -11,14 +11,27 @@ const CACHE = `bento-${version}`;
 // Heavy vendored engines (GS/Tesseract/FFmpeg wasm + lang) - cached on first use, not precached.
 const HEAVY = /\/(gs|tesseract|ffmpeg)\/|\.(wasm|gz)$/;
 
-// Cross-origin isolation: ffmpeg.wasm-mt needs SharedArrayBuffer, which requires
+// Cross-origin isolation: ffmpeg.wasm needs SharedArrayBuffer, which requires
 // COOP/COEP on the top-level document. A static host can't set headers, so we
-// inject them here when serving navigations. credentialless keeps cross-origin
-// no-cors subresources (feedback API, OCR langdata) working without CORP.
-function withCOI(response: Response): Response {
+// inject them here. credentialless keeps cross-origin no-cors subresources
+// (feedback API, OCR langdata) working without CORP.
+//
+// Once the document is COEP-isolated, every same-origin subresource it embeds
+// must clear the COEP checks — and a *dedicated worker* (ffmpeg's own Web Worker)
+// is the strict case: its script response needs both a Cross-Origin-Resource-
+// Policy header AND a Cross-Origin-Embedder-Policy that is at least as strong as
+// the owner document's. With no COEP header the worker defaults to unsafe-none,
+// fails the inheritance check, and the fetch is blocked (ERR_BLOCKED_BY_RESPONSE).
+// @ffmpeg/ffmpeg registers no worker.onerror, so that block makes load() hang
+// forever. So we stamp CORP + COEP on *every* same-origin response, plus COOP on
+// navigations to actually open the isolated context.
+function harden(response: Response, isNav: boolean): Response {
   const headers = new Headers(response.headers);
+  headers.set('Cross-Origin-Resource-Policy', 'same-origin');
   headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
-  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  if (isNav) {
+    headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -66,7 +79,7 @@ self.addEventListener('fetch', (event) => {
       // Precached assets are immutable → cache-first.
       if (PRECACHED.has(url.pathname)) {
         const hit = await cache.match(url.pathname);
-        if (hit) return isNav ? withCOI(hit) : hit;
+        if (hit) return harden(hit, isNav);
       }
 
       try {
@@ -75,13 +88,13 @@ self.addEventListener('fetch', (event) => {
         if (response.ok && response.type === 'basic') {
           cache.put(request, response.clone());
         }
-        return isNav ? withCOI(response) : response;
+        return harden(response, isNav);
       } catch {
         const cached = await cache.match(request);
-        if (cached) return isNav ? withCOI(cached) : cached;
+        if (cached) return harden(cached, isNav);
         if (isNav) {
           const shell = await cache.match('/');
-          if (shell) return withCOI(shell);
+          if (shell) return harden(shell, isNav);
         }
         throw new Error('offline and not cached');
       }

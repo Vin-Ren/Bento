@@ -16,13 +16,19 @@ export const ffmpegMultithread = (): boolean =>
   typeof globalThis !== 'undefined' &&
   !!(globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated;
 
+// ff.load() spawns a Web Worker but registers no worker.onerror, so anything that
+// blocks the worker script (e.g. a missing COEP/CORP header under cross-origin
+// isolation) makes load() hang forever instead of rejecting. Cap it so the tool
+// surfaces a real error rather than an endless spinner.
+const LOAD_TIMEOUT_MS = 45_000;
+
 async function create(): Promise<FFmpeg> {
   const mt = ffmpegMultithread();
   const dir = mt ? 'mt' : 'st';
   const base = new URL(`${import.meta.env.BASE_URL}ffmpeg/${dir}`, location.origin).href;
 
   const ff = new FFmpeg();
-  await ff.load({
+  const load = ff.load({
     coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
     wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm'),
     // The pthread worker only exists in the multi-thread build.
@@ -30,13 +36,35 @@ async function create(): Promise<FFmpeg> {
       ? { workerURL: await toBlobURL(`${base}/ffmpeg-core.worker.js`, 'text/javascript') }
       : {})
   });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('Video engine failed to start (timed out loading ffmpeg).')),
+      LOAD_TIMEOUT_MS
+    );
+  });
+  try {
+    await Promise.race([load, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
   return ff;
 }
 
 /** Get the shared FFmpeg instance, loading the core on first use. */
 export function getFFmpeg(): Promise<FFmpeg> {
   if (instance) return Promise.resolve(instance);
-  if (!loading) loading = create().then((ff) => (instance = ff));
+  if (!loading) {
+    // Drop the cached promise on failure so a retry (Try again) can reload.
+    loading = create().then(
+      (ff) => (instance = ff),
+      (e) => {
+        loading = null;
+        throw e;
+      }
+    );
+  }
   return loading;
 }
 

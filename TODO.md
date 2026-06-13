@@ -12,13 +12,13 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 - Featured-tool highlighting (Compress/Merge PDF, Remove Background)
 - QR Code generator (bespoke text-in UI, live preview, logo overlay, PNG/SVG/copy)
 - Compress Video (ffmpeg.wasm-mt worker; COOP/COEP injected by the service worker)
+- GIF Maker (images → animated GIF via gifenc; multi-file → file)
+- Audio Editor (trim/gain/fade/convert on the shared ffmpeg engine; new `aud` category)
 - PWA / offline (service worker precaches the shell, runtime-caches heavy wasm engines)
 - Bench persistence (output Blobs in `idb-keyval`/IndexedDB, metadata pruned on reload)
 
 ## Next up (good value, moderate risk)
 
-- **GIF maker** — images → animated GIF. Needs `gifenc` (tiny, pure-JS). Fits the
-  multi-file → file model. Value: medium · Risk: medium (one small dep).
 - **Reorder / delete PDF pages** — pdf-lib + `pdfThumb.ts` for a drag-to-reorder
   thumbnail grid. High value, but needs a **bespoke Tool.svelte** (the shared
   ToolScaffold is control-based, not a canvas grid). Value: high · Risk: med-high.
@@ -33,9 +33,10 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 
 ## Media (new direction — Bento gets light media tools, SPLICE stays the editor)
 
-- **Audio Editor** — trim/gain/fade/convert audio. Closer to SPLICE territory, so decide
-  the boundary: a small in-Bento clip editor vs. routing to SPLICE. Engine: WebAudio +
-  an encoder (e.g. `mediabunny`/lamejs). Value: medium-high · Risk: high.
+- Shipped GIF Maker + Audio Editor (the `aud` category). SPLICE stays the full editor;
+  Bento's audio tool is a single-clip trim/gain/fade/convert, not a timeline.
+- **Extract audio from video** — natural next: `vid` → `aud` via ffmpeg `-vn`. Low risk now
+  the `aud` category and ffmpeg engine exist. Value: medium · Risk: low.
 
 ## Platform (lower priority)
 
