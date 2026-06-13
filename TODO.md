@@ -11,6 +11,9 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 - OCR Scan (tesseract.js, self-hosted English LSTM; images + PDFs)
 - Featured-tool highlighting (Compress/Merge PDF, Remove Background)
 - QR Code generator (bespoke text-in UI, live preview, logo overlay, PNG/SVG/copy)
+- Compress Video (ffmpeg.wasm-mt worker; COOP/COEP injected by the service worker)
+- PWA / offline (service worker precaches the shell, runtime-caches heavy wasm engines)
+- Bench persistence (output Blobs in `idb-keyval`/IndexedDB, metadata pruned on reload)
 
 ## Next up (good value, moderate risk)
 
@@ -30,20 +33,12 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 
 ## Media (new direction — Bento gets light media tools, SPLICE stays the editor)
 
-- **Compress Video** — drop a video, get a smaller file. Single-purpose, fits the
-  bench model (distinct from SPLICE's editing). Engine: `@ffmpeg/ffmpeg` (wasm, must be
-  self-hosted) or WebCodecs where available. Value: high · Risk: high (large wasm,
-  cross-origin-isolation for threads).
 - **Audio Editor** — trim/gain/fade/convert audio. Closer to SPLICE territory, so decide
   the boundary: a small in-Bento clip editor vs. routing to SPLICE. Engine: WebAudio +
   an encoder (e.g. `mediabunny`/lamejs). Value: medium-high · Risk: high.
 
 ## Platform (lower priority)
 
-- **PWA / offline** — service worker so "nothing is uploaded" holds even offline. Good
-  fit for the privacy pitch. Value: medium · Risk: medium.
-- **Bench persistence** — outputs survive reload via `idb-keyval` (already a dep).
-  Value: medium · Risk: medium.
 - **Recently-used tools** row on the launcher (localStorage). Value: low · Risk: low.
 - **QR reader** — image → decoded text via `jsQR`. Value: low-medium · Risk: low-medium.
 

@@ -121,6 +121,7 @@
     <div class="tp-body tp-loading mono">reading text…</div>
   {:else if isMd && view === 'rendered'}
     <!-- renderMarkdown escapes all input and only emits a safe tag subset -->
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
     <div class="tp-body tp-md">{@html rendered}</div>
   {:else}
     <pre class="tp-body tp-raw mono">{text}</pre>
