@@ -5,7 +5,7 @@ import { process } from './process';
 const mod: ToolModule = {
   spec,
   process,
-  load: () => import('$lib/components/ToolScaffold.svelte').then((m) => m.default)
+  load: () => import('./Tool.svelte').then((m) => m.default)
 };
 
 export default mod;

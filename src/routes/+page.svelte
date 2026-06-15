@@ -22,7 +22,12 @@
     return list.filter((t) => `${t.name} ${t.desc} ${CATS[t.cat].label}`.toLowerCase().includes(q));
   });
 
-  // reset active cell when the result set changes
+  // Pre-split with original indices for keyboard nav when not searching/filtering.
+  const indexed = $derived(results.map((t, i) => ({ t, i }) as const));
+  const split = $derived(!query && !catFilter);
+  const featured = $derived(split ? indexed.filter(({ t }) => t.flagship || t.featured) : indexed);
+  const normal = $derived(split ? indexed.filter(({ t }) => !t.flagship && !t.featured) : []);
+
   $effect(() => {
     void query;
     void catFilter;
@@ -89,25 +94,30 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+<!-- Featured / flagship section (always includes the search bar) -->
 <div class="bento">
   <HeroCell bind:query {catFilter} setCatFilter={(c) => (catFilter = c)} bind:searchEl />
 
   {#if results.length === 0}
     <div class="bento-empty">
-      <span class="mono">no tool matches “{query}” - try “pdf”, “image”, or “compress”</span>
+      <span class="mono">no tool matches &quot;{query}&quot; - try pdf, image, or compress</span>
     </div>
   {:else}
-    {#each results as tool, i (tool.id)}
+    {#each featured as { t: tool, i } (tool.id)}
       {#if tool.flagship}
-        <FlagshipCell
-          {tool}
-          index={i}
-          active={i === activeIdx}
-          onHover={(idx) => (activeIdx = idx)}
-        />
+        <FlagshipCell {tool} index={i} active={i === activeIdx} onHover={(idx) => (activeIdx = idx)} />
       {:else}
         <ToolCell {tool} index={i} active={i === activeIdx} onHover={(idx) => (activeIdx = idx)} />
       {/if}
     {/each}
   {/if}
 </div>
+
+<!-- All other tools, separated by a gap -->
+{#if normal.length > 0}
+  <div class="bento bento-rest">
+    {#each normal as { t: tool, i } (tool.id)}
+      <ToolCell {tool} index={i} active={i === activeIdx} onHover={(idx) => (activeIdx = idx)} />
+    {/each}
+  </div>
+{/if}

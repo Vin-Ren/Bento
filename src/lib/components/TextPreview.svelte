@@ -8,6 +8,14 @@
   let text = $state('');
   let loading = $state(true);
   let view = $state<'raw' | 'rendered'>('raw');
+  let copied = $state(false);
+
+  async function copyText() {
+    if (!text) return;
+    await navigator.clipboard.writeText(text);
+    copied = true;
+    setTimeout(() => (copied = false), 1800);
+  }
 
   $effect(() => {
     const b = blob;
@@ -97,28 +105,34 @@
 <div class="tp">
   <div class="tp-head">
     {#if label}<span class="tp-label mono">{label}</span>{/if}
-    {#if !loading}<span class="tp-meta mono">{lineCount} line{lineCount === 1 ? '' : 's'}</span
-      >{/if}
-    {#if isMd && !loading}
-      <div class="tp-seg">
-        <button
-          type="button"
-          class="tp-seg-btn"
-          class:on={view === 'raw'}
-          onclick={() => (view = 'raw')}>Raw</button
-        >
-        <button
-          type="button"
-          class="tp-seg-btn"
-          class:on={view === 'rendered'}
-          onclick={() => (view = 'rendered')}>Rendered</button
-        >
-      </div>
-    {/if}
+    {#if !loading}<span class="tp-meta mono">{lineCount} line{lineCount === 1 ? '' : 's'}</span>{/if}
+    <div class="tp-actions">
+      {#if isMd && !loading}
+        <div class="tp-seg">
+          <button
+            type="button"
+            class="tp-seg-btn"
+            class:on={view === 'raw'}
+            onclick={() => (view = 'raw')}>Raw</button
+          >
+          <button
+            type="button"
+            class="tp-seg-btn"
+            class:on={view === 'rendered'}
+            onclick={() => (view = 'rendered')}>Rendered</button
+          >
+        </div>
+      {/if}
+      {#if !loading && text}
+        <button type="button" class="tp-copy mono" onclick={copyText}>
+          {copied ? 'copied' : 'copy'}
+        </button>
+      {/if}
+    </div>
   </div>
 
   {#if loading}
-    <div class="tp-body tp-loading mono">reading text…</div>
+    <div class="tp-body tp-loading mono">reading text...</div>
   {:else if isMd && view === 'rendered'}
     <!-- renderMarkdown escapes all input and only emits a safe tag subset -->
     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -149,10 +163,30 @@
     font-size: 10px;
     color: var(--muted);
   }
-  .tp-seg {
+  .tp-actions {
     margin-left: auto;
     display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tp-seg {
+    display: flex;
     border: 2px solid var(--ink);
+  }
+  .tp-copy {
+    appearance: none;
+    background: var(--surface);
+    border: 2px solid var(--ink);
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    padding: 4px 10px;
+    cursor: pointer;
+    color: var(--ink);
+    transition: background 100ms, color 100ms;
+  }
+  .tp-copy:hover {
+    background: var(--ink);
+    color: var(--cream);
   }
   .tp-seg-btn {
     appearance: none;
