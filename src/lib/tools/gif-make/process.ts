@@ -15,6 +15,7 @@ async function loadBitmap(file: Blob): Promise<ImageBitmap> {
 }
 
 export const process: ProcessFn = async ({ files }, { values, onProgress }) => {
+  console.log('[bento:gif-make] Starting', { files: files.map((f) => f.name), values });
   if (files.length < 1) throw new Error('Add at least one image.');
 
   const fps = Math.max(1, Math.min(50, Number(values.fps) || 8));
@@ -52,11 +53,13 @@ export const process: ProcessFn = async ({ files }, { values, onProgress }) => {
     const palette = quantize(data, 256);
     const index = applyPalette(data, palette);
     gif.writeFrame(index, w, h, { palette, delay, repeat });
+    console.log(`[bento:gif-make] Encoded frame ${i + 1}/${files.length}`);
     onProgress?.((i + 1) / files.length, `Encoding ${i + 1} of ${files.length}…`);
   }
   gif.finish();
 
   const blob = bytesToBlob(gif.bytes(), 'image/gif');
+  console.log('[bento:gif-make] Done', { frames: files.length, width: w, height: h, size: blob.size });
   return {
     blob,
     name: 'animation.gif',

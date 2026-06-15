@@ -22,6 +22,7 @@ function loadSvg(file: File): Promise<{ img: HTMLImageElement; revoke: () => voi
 }
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:svg-to-png] Starting', { file: file.name, size: file.size, values });
   const fmt = String(values.fmt ?? 'png');
   const white = String(values.bg ?? 'transparent') === 'white' || fmt === 'jpg';
   const mime = MIME[fmt] ?? 'image/png';
@@ -49,6 +50,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
     revoke();
   }
 
+  console.log('[bento:svg-to-png] Rasterizing', { width, height, fmt, white });
   onProgress?.(0.8, 'Encoding…');
   let out: Blob;
   try {
@@ -60,6 +62,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
 
   const ext = fmt === 'jpg' ? 'jpg' : fmt;
   const base = file.name.replace(/\.svg$/i, '');
+  console.log('[bento:svg-to-png] Done', { output: `${base}.${ext}`, dims: `${width}×${height}`, size: out.size });
   return {
     blob: out,
     name: `${base}.${ext}`,

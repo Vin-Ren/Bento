@@ -11,7 +11,9 @@ interface NormRect {
 }
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:img-crop] Starting', { file: file.name, size: file.size, values });
   const c = (values.crop as NormRect) ?? { x: 0, y: 0, w: 1, h: 1 };
+  console.log('[bento:img-crop] Cropping', { rect: c });
   onProgress?.(0.3, 'Cropping…');
   const bmp = await decodeBitmap(file);
 
@@ -30,6 +32,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const out = await canvasToBlob(canvas, mime, mime === 'image/png' ? undefined : 0.92);
   onProgress?.(1);
   const base = file.name.replace(/\.[^.]+$/, '');
+  console.log('[bento:img-crop] Done', { output: `${base}-crop.${fmt}`, dims: `${sw}×${sh}`, size: out.size });
   return {
     blob: out,
     name: `${base}-crop.${fmt === 'jpg' ? 'jpg' : fmt}`,

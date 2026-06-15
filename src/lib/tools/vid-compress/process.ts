@@ -6,6 +6,7 @@ import { formatSize, pct } from '$lib/utils/formatSize';
 const CRF: Record<string, number> = { high: 23, balanced: 28, small: 32 };
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:vid-compress] Starting', { file: file.name, size: file.size, values });
   const crf = CRF[String(values.quality ?? 'balanced')] ?? 28;
   const resolution = String(values.resolution ?? 'keep');
   const mute = !!values.mute;
@@ -16,8 +17,10 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
 
   // Load the (possibly large) core first so the bar can show a real stage.
   onProgress?.(-1, 'Loading engine…');
+  console.log('[bento:vid-compress] Loading ffmpeg engine');
   await getFFmpeg();
 
+  console.log('[bento:vid-compress] Compressing', { crf, resolution, mute });
   onProgress?.(0, 'Compressing…');
   const data = await runFFmpeg(file, {
     inName,
@@ -40,6 +43,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const blob = new Blob([new Uint8Array(data)], { type: 'video/mp4' });
   const base = file.name.replace(/\.[^.]+$/, '');
   const delta = file.size > 0 ? Math.round((1 - blob.size / file.size) * 100) : 0;
+  console.log('[bento:vid-compress] Done', { output: `${base}-min.mp4`, size: blob.size, delta: `${delta}%` });
   return {
     blob,
     name: `${base}-min.mp4`,

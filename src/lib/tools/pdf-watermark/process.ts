@@ -4,6 +4,7 @@ import { formatSize } from '$lib/utils/formatSize';
 import { bytesToBlob } from '../_shared/blob';
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:pdf-watermark] Starting', { file: file.name, size: file.size, values });
   const text = String(values.text ?? '').trim() || 'CONFIDENTIAL';
   const opacity = Math.min(1, Math.max(0.05, Number(values.opacity ?? 20) / 100));
   const size = Number(values.size ?? 60);
@@ -16,6 +17,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
     throw new Error('Could not read this PDF - is it valid and unencrypted?');
   }
 
+  console.log('[bento:pdf-watermark] Stamping', { text, opacity, size });
   const font = await doc.embedFont(StandardFonts.HelveticaBold);
   const pages = doc.getPages();
   pages.forEach((page, i) => {
@@ -38,6 +40,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   onProgress?.(1);
   const blob = bytesToBlob(out, 'application/pdf');
   const baseName = file.name.replace(/\.pdf$/i, '');
+  console.log('[bento:pdf-watermark] Done', { output: `${baseName}-watermarked.pdf`, pages: pages.length, size: blob.size });
   return {
     blob,
     name: `${baseName}-watermarked.pdf`,

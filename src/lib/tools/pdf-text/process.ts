@@ -9,6 +9,7 @@ import { formatSize } from '$lib/utils/formatSize';
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:pdf-text] Starting', { file: file.name, size: file.size, values });
   const format = String(values.format ?? 'txt');
   const isMd = format === 'md';
   const breaks = String(values.breaks ?? 'lines');
@@ -26,6 +27,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   let charCount = 0;
   for (let i = 1; i <= pdf.numPages; i++) {
     onProgress?.((i - 1) / pdf.numPages, `Reading page ${i} of ${pdf.numPages}…`);
+    console.log(`[bento:pdf-text] Reading page ${i}/${pdf.numPages}`);
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
 
@@ -73,6 +75,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   }
 
   const base = file.name.replace(/\.pdf$/i, '');
+  console.log('[bento:pdf-text] Done', { output: `${base}.${isMd ? 'md' : 'txt'}`, pages: pdf.numPages, chars: charCount });
   return {
     blob,
     name: `${base}.${isMd ? 'md' : 'txt'}`,

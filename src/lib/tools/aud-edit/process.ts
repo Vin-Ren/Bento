@@ -39,6 +39,7 @@ function probeDuration(file: Blob): Promise<number> {
 }
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:aud-edit] Starting', { file: file.name, size: file.size, values });
   const fmt = FORMATS[String(values.format ?? 'mp3')] ?? FORMATS.mp3;
   const gain = Number(values.gain) || 0;
   const fadeIn = Math.max(0, Number(values.fadeIn) || 0);
@@ -67,9 +68,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const outName = `output.${fmt.ext}`;
 
   onProgress?.(-1, 'Loading engine…');
+  console.log('[bento:aud-edit] Loading ffmpeg engine');
   await getFFmpeg();
 
   onProgress?.(0, 'Processing…');
+  console.log('[bento:aud-edit] Processing audio', { format: fmt.ext, gain, fadeIn, fadeOut, dur });
   const data = await runFFmpeg(file, {
     inName,
     outName,
@@ -89,6 +92,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const blob = new Blob([new Uint8Array(data)], { type: fmt.mime });
   const base = file.name.replace(/\.[^.]+$/, '');
   const lead = dur > 0 ? `${dur.toFixed(1)}s · ` : '';
+  console.log('[bento:aud-edit] Done', { output: `${base}-edit.${fmt.ext}`, size: blob.size });
   return {
     blob,
     name: `${base}-edit.${fmt.ext}`,

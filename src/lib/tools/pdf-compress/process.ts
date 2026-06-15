@@ -29,6 +29,7 @@ function buildArgs(level: string, dpi: number): string[] {
 }
 
 export const process: ProcessFn = async ({ file }, { values, onProgress, signal }) => {
+  console.log('[bento:pdf-compress] Starting', { file: file.name, size: file.size, values });
   const level = String(values.level ?? 'balanced');
   const dpi = Number(values.dpi ?? 150);
   const gsBase = new URL(`${import.meta.env.BASE_URL}gs`, location.origin).href;
@@ -40,6 +41,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     throw new Error('Could not read the file.');
   }
 
+  console.log('[bento:pdf-compress] Loading Ghostscript', { level, dpi });
   onProgress?.(-1, 'Loading ghostscript (first run ~16 MB)…');
 
   return new Promise((resolve, reject) => {
@@ -54,10 +56,12 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     worker.onmessage = (e: MessageEvent) => {
       const msg = e.data;
       if (msg.type === 'page') {
+        console.log(`[bento:pdf-compress] Compressing page ${msg.page}`);
         onProgress?.(-1, `Compressing page ${msg.page}…`);
       } else if (msg.type === 'done') {
         cleanup();
         onProgress?.(1);
+        console.log('[bento:pdf-compress] Done', { inputSize: file.size, outputSize: msg.out.byteLength });
         const out = bytesToBlob(new Uint8Array(msg.out), 'application/pdf');
         const baseName = file.name.replace(/\.pdf$/i, '');
         // Already-optimized PDFs can come back larger - never hand back a

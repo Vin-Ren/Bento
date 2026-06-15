@@ -63,6 +63,7 @@ const SNIPPET = `<link rel="icon" href="/favicon.ico" sizes="any" />
 `;
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:img-favicon] Starting', { file: file.name, size: file.size, values });
   const fit = String(values.fit ?? 'contain');
   const white = String(values.bg ?? 'transparent') === 'white';
 
@@ -91,6 +92,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   for (let i = 0; i < PNG_OUTPUTS.length; i++) {
     const { name, size } = PNG_OUTPUTS[i];
     onProgress?.(0.15 + (i / PNG_OUTPUTS.length) * 0.7, `Rendering ${size}×${size}…`);
+    console.log(`[bento:img-favicon] Rendering ${size}×${size} (${name})`);
     const data = await renderPng(size);
     entries.push({ name, data });
     if (ICO_SIZES.includes(size)) icoParts.push({ size, data });
@@ -105,6 +107,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const blob = await zip(entries, 0);
   onProgress?.(1);
   const base = file.name.replace(/\.[^.]+$/, '');
+  console.log('[bento:img-favicon] Done', { output: `${base}-favicon.zip`, sizes: PNG_OUTPUTS.length, zipSize: blob.size });
   return {
     blob,
     name: `${base}-favicon.zip`,

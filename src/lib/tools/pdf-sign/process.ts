@@ -10,6 +10,7 @@ function today(): string {
 }
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:pdf-sign] Starting', { file: file.name, size: file.size, values });
   const name = String(values.name ?? '').trim();
   if (!name) throw new Error('Type a name to sign with.');
 
@@ -21,6 +22,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
     throw new Error('Could not read this PDF - is it valid and unencrypted?');
   }
 
+  console.log('[bento:pdf-sign] Signing', { name, page: values.page ?? 'all', date: !!values.date });
   onProgress?.(0.4, 'Signing…');
   const font = await doc.embedFont(StandardFonts.HelveticaOblique);
   const meta = await doc.embedFont(StandardFonts.Helvetica);
@@ -50,6 +52,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   onProgress?.(1);
   const blob = bytesToBlob(out, 'application/pdf');
   const base = file.name.replace(/\.pdf$/i, '');
+  console.log('[bento:pdf-sign] Done', { output: `${base}-signed.pdf`, size: blob.size });
   return {
     blob,
     name: `${base}-signed.pdf`,

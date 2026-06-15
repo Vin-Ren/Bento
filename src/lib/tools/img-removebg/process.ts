@@ -6,8 +6,10 @@ import { formatSize } from '$lib/utils/formatSize';
 // config.publicPath to our origin so even the model fetch stays first-party
 // (the image itself never leaves the browser either way).
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:img-removebg] Starting', { file: file.name, size: file.size, values });
   const { removeBackground } = await import('@imgly/background-removal');
 
+  console.log('[bento:img-removebg] Loading background-removal model');
   onProgress?.(-1, 'Loading background-removal model…');
   let cut: Blob;
   try {
@@ -39,6 +41,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
 
   onProgress?.(1);
   const baseName = file.name.replace(/\.[^.]+$/, '');
+  console.log('[bento:img-removebg] Done', { output: `${baseName}-cutout.png`, bg, size: out.size });
   return {
     blob: out,
     name: `${baseName}-cutout.png`,

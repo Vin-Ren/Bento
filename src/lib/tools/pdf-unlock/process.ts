@@ -4,7 +4,9 @@ import { formatSize } from '$lib/utils/formatSize';
 import { bytesToBlob } from '../_shared/blob';
 
 export const process: ProcessFn = async ({ file }, { onProgress }) => {
+  console.log('[bento:pdf-unlock] Starting', { file: file.name, size: file.size });
   const bytes = await file.arrayBuffer();
+  console.log('[bento:pdf-unlock] Loading and stripping encryption');
   onProgress?.(0.4, 'Reading…');
 
   let doc: PDFDocument;
@@ -20,6 +22,7 @@ export const process: ProcessFn = async ({ file }, { onProgress }) => {
   onProgress?.(1);
   const blob = bytesToBlob(out, 'application/pdf');
   const baseName = file.name.replace(/\.pdf$/i, '');
+  console.log('[bento:pdf-unlock] Done', { output: `${baseName}-unlocked.pdf`, size: blob.size });
   return {
     blob,
     name: `${baseName}-unlocked.pdf`,

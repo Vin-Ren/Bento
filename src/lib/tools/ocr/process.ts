@@ -15,7 +15,66 @@ const T = new URL(`${import.meta.env.BASE_URL}tesseract`, location.origin).href;
 // English is self-hosted under /tesseract/lang; other languages fetch on first use.
 const TESSDATA_CDN = 'https://tessdata.projectnaptha.com/4.0.0';
 
+/**
+ * Preprocess a canvas for OCR: convert to grayscale + stretch contrast using the
+ * 1st/99th-percentile of the luminance histogram. This substantially improves
+ * accuracy on faint, yellowed, or low-contrast scans without over-sharpening.
+ */
+function preprocessForOcr(canvas: HTMLCanvasElement): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const { width: w, height: h } = canvas;
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+  const n = w * h;
+
+  // Pass 1: grayscale + build luminance histogram
+  const gray = new Uint8Array(n);
+  const hist = new Int32Array(256);
+  for (let i = 0; i < n; i++) {
+    const g = Math.round(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]);
+    gray[i] = g;
+    hist[g]++;
+  }
+
+  // Find 1st and 99th percentile to clip outliers before stretching
+  const loTgt = n * 0.01;
+  const hiTgt = n * 0.99;
+  let acc = 0, lo = 0, hi = 255;
+  for (let v = 0; v < 256; v++) {
+    acc += hist[v];
+    if (acc < loTgt) lo = v;
+    if (acc < hiTgt) hi = v;
+  }
+  const range = Math.max(1, hi - lo);
+
+  // Pass 2: apply grayscale + contrast stretch
+  for (let i = 0; i < n; i++) {
+    const v = Math.min(255, Math.max(0, Math.round(((gray[i] - lo) / range) * 255)));
+    d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+    d[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(imgData, 0, 0);
+}
+
+/** Convert an image Blob to a canvas (for preprocessing before Tesseract). */
+function blobToCanvas(blob: Blob): Promise<HTMLCanvasElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const { canvas, ctx } = makeCanvas(img.naturalWidth, img.naturalHeight);
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      resolve(canvas);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not load image.')); };
+    img.src = url;
+  });
+}
+
 export const process: ProcessFn = async ({ file }, { values, onProgress, signal }) => {
+  console.log('[bento:ocr] Starting', { file: file.name, size: file.size, values });
   const lang = String(values.lang ?? 'eng');
   const langPath = lang === 'eng' ? `${T}/lang` : TESSDATA_CDN;
   const headers = values.headers !== false;
@@ -23,9 +82,10 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
 
   // The recognize() pass reports 0..1 through the logger; map it into the current
   // page's slice of the overall bar so multi-page PDFs advance smoothly.
-  const prog = { base: 0, span: 1, label: 'Recognizing…' };
+  const prog = { base: 0, span: 1, label: 'Recognizing...' };
 
-  onProgress?.(-1, 'Loading OCR engine (first run ~18 MB)…');
+  console.log('[bento:ocr] Loading OCR engine', { lang, isPdf });
+  onProgress?.(-1, 'Loading OCR engine...');
   const worker = await createWorker(lang, OEM.LSTM_ONLY, {
     workerPath: `${T}/worker.min.js`,
     corePath: `${T}/core`,
@@ -51,12 +111,15 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
       for (let i = 1; i <= pdf.numPages; i++) {
         if (signal?.aborted) throw new Error('Cancelled.');
         const page = await pdf.getPage(i);
-        const viewport = page.getViewport({ scale: 2 }); // ~150dpi - enough for OCR
+        // 3x scale ~225 dpi - meaningfully better than 2x for small or dense text
+        const viewport = page.getViewport({ scale: 3 });
         const { canvas, ctx } = makeCanvas(viewport.width, viewport.height);
         await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+        preprocessForOcr(canvas);
         prog.base = (i - 1) / pdf.numPages;
         prog.span = 1 / pdf.numPages;
-        prog.label = `OCR page ${i} of ${pdf.numPages}…`;
+        prog.label = `OCR page ${i} of ${pdf.numPages}...`;
+        console.log(`[bento:ocr] Recognizing page ${i}/${pdf.numPages}`);
         const { data: r } = await worker.recognize(canvas);
         let text = r.text.trim();
         if (headers) text = `- Page ${i} -\n${text}`;
@@ -65,7 +128,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     } else {
       prog.base = 0;
       prog.span = 1;
-      const { data: r } = await worker.recognize(file);
+      onProgress?.(-1, 'Preprocessing image...');
+      const canvas = await blobToCanvas(file);
+      preprocessForOcr(canvas);
+      onProgress?.(0, 'Recognizing...');
+      const { data: r } = await worker.recognize(canvas);
       sections.push(r.text.trim());
     }
 
@@ -81,10 +148,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     onProgress?.(1);
     const base = file.name.replace(/\.[^.]+$/, '');
     const src = isPdf ? 'PDF' : 'image';
+    console.log('[bento:ocr] Done', { output: `${base}-ocr.txt`, chars: joined.length, src });
     return {
       blob,
       name: `${base}-ocr.txt`,
-      meta: `${src} · ${formatSize(blob.size)} text`,
+      meta: `${src} - ${formatSize(blob.size)} text`,
       cat: null
     };
   } finally {

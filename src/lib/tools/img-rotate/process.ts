@@ -13,6 +13,7 @@ const EXT_MIME: Record<string, string> = {
 };
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:img-rotate] Starting', { file: file.name, size: file.size, values });
   const angle = ((Number(values.angle ?? 0) % 360) + 360) % 360;
   const flip = String(values.flip ?? 'none');
   if (angle % 90 !== 0) throw new Error('Rotation must be a multiple of 90°.');
@@ -36,6 +37,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const mime = EXT_MIME[ext] ?? (file.type || 'image/png');
   const quality = mime === 'image/png' ? undefined : 0.92;
 
+  console.log('[bento:img-rotate] Rotating', { angle, flip, dims: `${cw}×${ch}` });
   onProgress?.(0.8, 'Encoding…');
   const out = await canvasToBlob(canvas, mime, quality);
   // Browsers silently emit PNG for formats they can't encode - keep the name honest.
@@ -43,6 +45,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
 
   onProgress?.(1);
   const base = file.name.replace(/\.[^.]+$/, '');
+  console.log('[bento:img-rotate] Done', { output: `${base}-rot.${outExt}`, size: out.size });
   return {
     blob: out,
     name: `${base}-rot.${outExt}`,

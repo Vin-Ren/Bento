@@ -13,6 +13,7 @@ const PAGE_SIZES: Record<string, [number, number]> = {
 };
 
 export const process: ProcessFn = async ({ files }, { values, onProgress }) => {
+  console.log('[bento:img-to-pdf] Starting', { files: files.map((f) => f.name), values });
   if (files.length === 0) throw new Error('Add at least one image.');
   const size = String(values.size ?? 'fit');
   const margin = Math.max(0, Number(values.margin ?? 0));
@@ -22,6 +23,7 @@ export const process: ProcessFn = async ({ files }, { values, onProgress }) => {
   for (let i = 0; i < files.length; i++) {
     onProgress?.((i / files.length) * 0.95, `Adding image ${i + 1} of ${files.length}…`);
     const file = files[i];
+    console.log(`[bento:img-to-pdf] Adding image ${i + 1}/${files.length}: ${file.name}`);
     const type = file.type.toLowerCase();
 
     let embedded;
@@ -58,6 +60,7 @@ export const process: ProcessFn = async ({ files }, { values, onProgress }) => {
   onProgress?.(1);
   const blob = bytesToBlob(out, 'application/pdf');
   const base = files.length === 1 ? files[0].name.replace(/\.[^.]+$/, '') : 'images';
+  console.log('[bento:img-to-pdf] Done', { output: `${base}.pdf`, pages: pdf.getPageCount(), size: blob.size });
   return {
     blob,
     name: `${base}.pdf`,

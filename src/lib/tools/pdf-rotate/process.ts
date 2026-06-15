@@ -7,6 +7,7 @@ import { bytesToBlob } from '../_shared/blob';
 import { parseRanges } from '../_shared/ranges';
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
+  console.log('[bento:pdf-rotate] Starting', { file: file.name, size: file.size, values });
   const angle = ((Number(values.angle ?? 90) % 360) + 360) % 360;
   const rangeStr = String(values.pages ?? '').trim();
 
@@ -32,6 +33,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
     targets = new Set(Array.from({ length: count }, (_, i) => i + 1));
   }
 
+  console.log('[bento:pdf-rotate] Rotating', { angle, pages: targets.size, total: count });
   onProgress?.(0.5, 'Rotating…');
   for (let i = 0; i < count; i++) {
     if (!targets.has(i + 1)) continue;
@@ -45,6 +47,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const blob = bytesToBlob(out, 'application/pdf');
   const base = file.name.replace(/\.pdf$/i, '');
   const n = targets.size;
+  console.log('[bento:pdf-rotate] Done', { output: `${base}-rotated.pdf`, pagesRotated: n, size: blob.size });
   return {
     blob,
     name: `${base}-rotated.pdf`,
