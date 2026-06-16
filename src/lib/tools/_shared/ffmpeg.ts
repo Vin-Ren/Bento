@@ -119,8 +119,11 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
   let videoFps: number | null = null;
   let totalFrames: number | null = null;
   let lastNote = '';
+  // Always collect log lines so we can surface them on failure.
+  const logLines: string[] = [];
 
   const onLog = ({ message }: { type: string; message: string }) => {
+    logLines.push(message);
     if (!onProgress) return;
 
     // Parse input container duration: "  Duration: 00:01:30.45, ..."
@@ -156,7 +159,7 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
       }
     }
   };
-  if (onProgress) ff.on('log', onLog);
+  ff.on('log', onLog);
 
   try {
     await ff.writeFile(inName, await fetchFile(file));
@@ -166,14 +169,17 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
         EXEC_TIMEOUT_MS
       )
     );
-    await Promise.race([ff.exec(args(inName, outName)), execTimeout]);
+    const exitCode = await Promise.race([ff.exec(args(inName, outName)), execTimeout]);
+    if (exitCode !== 0) {
+      const tail = logLines.slice(-8).join('\n');
+      console.error('[bento:ffmpeg] exec failed (exit', exitCode, ')\n' + tail);
+      throw new Error(`FFmpeg exited with code ${exitCode}.\n${tail}`);
+    }
     const data = await ff.readFile(outName);
     return data as Uint8Array;
   } finally {
-    if (onProgress) {
-      ff.off('progress', onProg);
-      ff.off('log', onLog);
-    }
+    ff.off('progress', onProg);
+    ff.off('log', onLog);
     // Best-effort cleanup; ignore "file not found" if exec failed early.
     await ff.deleteFile(inName).catch(() => {});
     await ff.deleteFile(outName).catch(() => {});
