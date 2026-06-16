@@ -2,5 +2,16 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "build",
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "headers": [
+    {
+      "comment": "Cross-origin isolation so ffmpeg.wasm-mt can use SharedArrayBuffer. Set at the edge (not only in the service worker) so the document is isolated on the very first visit and after hard reloads, instead of depending on the SW landing + a reload. Values mirror the SW's harden(): credentialless keeps cross-origin no-cors subresources working without CORP.",
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
+        { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" },
+        { "key": "Cross-Origin-Resource-Policy", "value": "same-origin" }
+      ]
+    }
+  ]
 }
