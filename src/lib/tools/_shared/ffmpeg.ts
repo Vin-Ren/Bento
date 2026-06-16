@@ -39,6 +39,27 @@ export function markMtBroken(): void {
   }
 }
 
+/**
+ * How many threads encoders should use. In the emscripten build, libx264's own
+ * auto-detection (sysconf) reports a low core count, so it picks only ~2 frame
+ * threads and barely uses the CPU. We pass this explicitly instead. ST core gets
+ * 1; MT core gets the real logical-core count (capped at 16, x264's frame-thread
+ * ceiling - more just adds latency without speedup).
+ */
+export const ffmpegThreads = (): number => {
+  if (!ffmpegMultithread()) return 1;
+  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 0;
+  return Math.max(1, Math.min(16, cores || 4));
+};
+
+// Mobile browser engines are where the MT pthread core is flaky (it hangs or
+// crashes mid-encode). We still attempt MT on mobile, but treat *any* failure
+// there as "MT is unreliable on this device" rather than a transient blip.
+// maxTouchPoints > 1 catches iPads that spoof a Mac user-agent (iPadOS 13+).
+const isMobileEngine = (): boolean =>
+  typeof navigator !== 'undefined' &&
+  (/Mobi|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1);
+
 /** True when the multi-thread core can run (SharedArrayBuffer available). */
 export const ffmpegMultithread = (): boolean => {
   if (forceST) return false;
@@ -139,8 +160,11 @@ export interface RunOpts {
 const EXEC_TIMEOUT_MS = 5 * 60 * 1000;
 
 // If no ffmpeg log line arrives for this many ms after encoding starts, assume
-// the worker was killed by the browser (mobile OOM) and surface a real error.
-const STALL_TIMEOUT_MS = 45_000;
+// the worker hung or was killed (mobile OOM, or the flaky MT pthread core
+// stalling mid-encode) and trigger the ST fallback / surface an error. ffmpeg
+// emits log lines continuously while encoding, so a gap this long is a real
+// hang, not a slow frame - keeping it short makes the mobile MT fallback snappy.
+const STALL_TIMEOUT_MS = 25_000;
 
 export async function runFFmpeg(file: Blob, opts: RunOpts, _retried = false): Promise<Uint8Array> {
   const ff = await getFFmpeg();
@@ -239,14 +263,17 @@ export async function runFFmpeg(file: Blob, opts: RunOpts, _retried = false): Pr
       const tail = logLines.slice(-5).join('\n');
       const stalled = e instanceof Error && e.message.startsWith('Video encoding stalled');
       const crashed = !(e instanceof Error); // null rejection = wasm worker crash
-      // Auto-retry once with the ST core - it's slower but avoids MT wasm ABI
-      // issues. A genuine worker crash means the MT core is incompatible with
-      // this engine (notably some mobile browsers), so persist it and skip MT
-      // from now on. A stall is usually transient (OOM on a big file), so only
-      // force ST for this session without pinning the device permanently.
-      if (!_retried && (crashed || stalled)) {
-        console.warn('[bento:ffmpeg] exec failed, retrying with ST core:', e, '\n' + tail);
-        if (crashed) markMtBroken();
+      const wasMT = ffmpegMultithread(); // did this run use the MT core?
+      // Only worth retrying when we can fall back to a *different* engine: a
+      // crash/stall on the MT core retries with ST. A failure already on ST has
+      // no faster fallback, so surface it instead of re-running for nothing.
+      if (!_retried && wasMT && (crashed || stalled)) {
+        console.warn('[bento:ffmpeg] MT exec failed, retrying with ST core:', e, '\n' + tail);
+        // A clean crash, or *any* MT failure on a mobile engine (where the MT
+        // pthread core is known-flaky and hangs/crashes), means MT is unreliable
+        // here: persist so this device skips MT for good. A desktop stall is
+        // likely a transient OOM, so only force ST for this session.
+        if (crashed || isMobileEngine()) markMtBroken();
         else forceST = true;
         opts.onProgress?.(-1, 'Retrying with compatible engine...');
         return runFFmpeg(file, opts, true);
