@@ -23,8 +23,11 @@ export const ffmpegMultithread = (): boolean => {
   // signature mismatch" (wasm indirect-call ABI mismatch in their engines).
   // Always use the ST core on mobile; it's slower but reliable.
   // maxTouchPoints > 1 catches iPads that spoof a Mac user-agent (iPadOS 13+).
-  if (typeof navigator !== 'undefined' &&
-      (/Mobi|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1)) return false;
+  if (
+    typeof navigator !== 'undefined' &&
+    (/Mobi|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1)
+  )
+    return false;
   return true;
 };
 
@@ -140,12 +143,16 @@ export async function runFFmpeg(file: Blob, opts: RunOpts, _retried = false): Pr
   // (common when the mobile browser kills it due to memory pressure).
   let stallTimer: ReturnType<typeof setTimeout> | undefined;
   let stallReject: ((e: Error) => void) | null = null;
-  const stallPromise = new Promise<never>((_, reject) => { stallReject = reject; });
+  const stallPromise = new Promise<never>((_, reject) => {
+    stallReject = reject;
+  });
   function resetStall() {
     clearTimeout(stallTimer);
     stallTimer = setTimeout(() => {
       const tail = logLines.slice(-5).join('\n');
-      stallReject!(new Error(`Video encoding stalled - the browser may have run out of memory.\n${tail}`));
+      stallReject!(
+        new Error(`Video encoding stalled - the browser may have run out of memory.\n${tail}`)
+      );
     }, STALL_TIMEOUT_MS);
   }
 

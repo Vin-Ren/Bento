@@ -41,7 +41,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
 
   onProgress?.(1);
   const baseName = file.name.replace(/\.[^.]+$/, '');
-  console.log('[bento:img-removebg] Done', { output: `${baseName}-cutout.png`, bg, size: out.size });
+  console.log('[bento:img-removebg] Done', {
+    output: `${baseName}-cutout.png`,
+    bg,
+    size: out.size
+  });
   return {
     blob: out,
     name: `${baseName}-cutout.png`,

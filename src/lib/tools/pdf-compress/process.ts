@@ -76,7 +76,10 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
       onProgress?.(f, 'Downloading Ghostscript (~16 MB)...');
     }, 200);
     const stopLoadTimer = () => {
-      if (loadTimer) { clearInterval(loadTimer); loadTimer = undefined; }
+      if (loadTimer) {
+        clearInterval(loadTimer);
+        loadTimer = undefined;
+      }
     };
 
     // Compression-phase fallback timer: advances the bar through the compression
@@ -96,7 +99,10 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
       }, 400);
     };
     const stopCompressTimer = () => {
-      if (compressTimer) { clearInterval(compressTimer); compressTimer = undefined; }
+      if (compressTimer) {
+        clearInterval(compressTimer);
+        compressTimer = undefined;
+      }
     };
 
     const cleanup = () => {
@@ -127,7 +133,9 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
       } else if (msg.type === 'page') {
         stopLoadTimer();
         const p = msg.page as number;
-        console.log(`[bento:pdf-compress] Compressing page ${p}${totalPages ? `/${totalPages}` : ''}`);
+        console.log(
+          `[bento:pdf-compress] Compressing page ${p}${totalPages ? `/${totalPages}` : ''}`
+        );
         if (totalPages > 0) {
           const frac = LOAD_W + Math.min(1, p / totalPages) * (1 - LOAD_W);
           onProgress?.(frac, `Compressing page ${p} of ${totalPages}...`);
@@ -137,7 +145,10 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
       } else if (msg.type === 'done') {
         cleanup();
         onProgress?.(1);
-        console.log('[bento:pdf-compress] Done', { inputSize: file.size, outputSize: msg.out.byteLength });
+        console.log('[bento:pdf-compress] Done', {
+          inputSize: file.size,
+          outputSize: msg.out.byteLength
+        });
         const out = bytesToBlob(new Uint8Array(msg.out), 'application/pdf');
         const baseName = file.name.replace(/\.pdf$/i, '');
         // Already-optimized PDFs can come back larger - never hand back a

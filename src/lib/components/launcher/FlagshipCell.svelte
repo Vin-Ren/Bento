@@ -44,10 +44,16 @@
       try {
         const apps = await (
           navigator as Navigator & {
-            getInstalledRelatedApps: () => Promise<{ platform: string; url?: string; id?: string }[]>;
+            getInstalledRelatedApps: () => Promise<
+              { platform: string; url?: string; id?: string }[]
+            >;
           }
         ).getInstalledRelatedApps();
-        if (apps.some((a) => a.url?.includes('splice.vinren.id') || a.id?.includes('splice.vinren.id'))) {
+        if (
+          apps.some(
+            (a) => a.url?.includes('splice.vinren.id') || a.id?.includes('splice.vinren.id')
+          )
+        ) {
           target = tool.pwaUrl;
         }
       } catch {

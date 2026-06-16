@@ -11,7 +11,11 @@ import type { Plugin } from 'vite';
 // credentialless mirrors the SW so cross-origin no-cors subresources (feedback API,
 // OCR langdata) still load.
 function crossOriginIsolation(): Plugin {
-  const setHeaders = (_req: unknown, res: { setHeader(k: string, v: string): void }, next: () => void) => {
+  const setHeaders = (
+    _req: unknown,
+    res: { setHeader(k: string, v: string): void },
+    next: () => void
+  ) => {
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
     next();

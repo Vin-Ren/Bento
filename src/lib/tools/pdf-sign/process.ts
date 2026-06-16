@@ -22,7 +22,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
     throw new Error('Could not read this PDF - is it valid and unencrypted?');
   }
 
-  console.log('[bento:pdf-sign] Signing', { name, page: values.page ?? 'all', date: !!values.date });
+  console.log('[bento:pdf-sign] Signing', {
+    name,
+    page: values.page ?? 'all',
+    date: !!values.date
+  });
   onProgress?.(0.4, 'Signing…');
   const font = await doc.embedFont(StandardFonts.HelveticaOblique);
   const meta = await doc.embedFont(StandardFonts.Helvetica);

@@ -166,7 +166,10 @@
     startProgressLoop();
     // Reset the log per run; only heavy (non-live) tools accumulate one — live tools
     // re-run on every keystroke and have nothing worth logging.
-    if (!spec.live) { log = []; lastLoggedStage = ''; }
+    if (!spec.live) {
+      log = [];
+      lastLoggedStage = '';
+    }
     try {
       const r = await process(
         { file, files },
@@ -262,7 +265,8 @@
 
     {#if mobileHeavy}
       <p class="tool-warn">
-        Large video on mobile - processing will be slow. For best performance, use a laptop or desktop.
+        Large video on mobile - processing will be slow. For best performance, use a laptop or
+        desktop.
       </p>
     {/if}
 

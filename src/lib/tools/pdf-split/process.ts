@@ -42,7 +42,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   onProgress?.(0.97, 'Zipping…');
   const blob = await zip(entries, 0);
   onProgress?.(1);
-  console.log('[bento:pdf-split] Done', { output: `${base}-split.zip`, parts: entries.length, size: blob.size });
+  console.log('[bento:pdf-split] Done', {
+    output: `${base}-split.zip`,
+    parts: entries.length,
+    size: blob.size
+  });
   return {
     blob,
     name: `${base}-split.zip`,

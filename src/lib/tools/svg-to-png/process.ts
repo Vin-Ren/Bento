@@ -62,7 +62,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
 
   const ext = fmt === 'jpg' ? 'jpg' : fmt;
   const base = file.name.replace(/\.svg$/i, '');
-  console.log('[bento:svg-to-png] Done', { output: `${base}.${ext}`, dims: `${width}×${height}`, size: out.size });
+  console.log('[bento:svg-to-png] Done', {
+    output: `${base}.${ext}`,
+    dims: `${width}×${height}`,
+    size: out.size
+  });
   return {
     blob: out,
     name: `${base}.${ext}`,

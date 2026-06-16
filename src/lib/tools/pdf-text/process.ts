@@ -75,7 +75,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   }
 
   const base = file.name.replace(/\.pdf$/i, '');
-  console.log('[bento:pdf-text] Done', { output: `${base}.${isMd ? 'md' : 'txt'}`, pages: pdf.numPages, chars: charCount });
+  console.log('[bento:pdf-text] Done', {
+    output: `${base}.${isMd ? 'md' : 'txt'}`,
+    pages: pdf.numPages,
+    chars: charCount
+  });
   return {
     blob,
     name: `${base}.${isMd ? 'md' : 'txt'}`,

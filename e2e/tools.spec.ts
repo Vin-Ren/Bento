@@ -42,12 +42,7 @@ async function run(page: Page, action: RegExp, timeoutMs = 30_000) {
 }
 
 /** Upload + run in one call. */
-async function uploadAndRun(
-  page: Page,
-  files: UploadFile[],
-  action: RegExp,
-  timeoutMs = 30_000
-) {
+async function uploadAndRun(page: Page, files: UploadFile[], action: RegExp, timeoutMs = 30_000) {
   await upload(page, files);
   return run(page, action, timeoutMs);
 }
@@ -99,7 +94,9 @@ test.describe('img-crop', () => {
     const cropBtn = page.locator('.btn-row').getByRole('button', { name: /^Crop$/ });
     await expect(cropBtn).toBeEnabled({ timeout: 5_000 });
     await cropBtn.click();
-    await expect(page.locator('.result').or(page.locator('.tool-error'))).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.result').or(page.locator('.tool-error'))).toBeVisible({
+      timeout: 15_000
+    });
     await expect(page.locator('.result')).toContainText('ready');
   });
 });
@@ -145,7 +142,9 @@ test.describe('qr-generate', () => {
     await page.goto('/t/qr-generate');
     await expect(page.getByRole('heading', { name: 'QR Code' })).toBeVisible();
     // QR tool renders a canvas/svg preview live — the Download image button is the signal.
-    await expect(page.getByRole('button', { name: /Download image/ })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: /Download image/ })).toBeVisible({
+      timeout: 10_000
+    });
     await expect(page.getByRole('button', { name: /Download image/ })).toBeEnabled();
   });
 });
@@ -168,7 +167,10 @@ test.describe('pdf-compress', () => {
   test('progress bar advances during compression', async ({ page }) => {
     await page.goto('/t/pdf-compress');
     await upload(page, [pdf()]);
-    await page.locator('.btn-row').getByRole('button', { name: /Compress PDF/ }).click();
+    await page
+      .locator('.btn-row')
+      .getByRole('button', { name: /Compress PDF/ })
+      .click();
     // Wait for the bar to appear, then confirm it's visible and non-zero at some point.
     await expect(page.locator('.tool-progress')).toBeVisible({ timeout: 10_000 });
     // Result eventually appears (no hang test).
@@ -186,7 +188,9 @@ test.describe('pdf-split', () => {
     const splitBtn = page.locator('.btn-row').getByRole('button', { name: /Split PDF/ });
     await expect(splitBtn).toBeEnabled({ timeout: 10_000 });
     await splitBtn.click();
-    await expect(page.locator('.result').or(page.locator('.tool-error'))).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.result').or(page.locator('.tool-error'))).toBeVisible({
+      timeout: 30_000
+    });
     await expect(page.locator('.result')).toBeVisible();
     await expect(page.getByRole('button', { name: /Download/ })).toBeVisible();
   });
@@ -204,14 +208,14 @@ test.describe('pdf-merge', () => {
   test('merges two PDFs into one', async ({ page }) => {
     await page.goto('/t/pdf-merge');
     // pdf-merge uses a bespoke multi-file UI (not .file-chip); upload two files.
-    await page
-      .locator('input[type="file"]')
-      .setInputFiles([
-        { name: 'a.pdf', mimeType: 'application/pdf', buffer: makePdf() },
-        { name: 'b.pdf', mimeType: 'application/pdf', buffer: makePdf() }
-      ]);
+    await page.locator('input[type="file"]').setInputFiles([
+      { name: 'a.pdf', mimeType: 'application/pdf', buffer: makePdf() },
+      { name: 'b.pdf', mimeType: 'application/pdf', buffer: makePdf() }
+    ]);
     // Wait for the file list to appear (pdf-merge shows .filelist rows, not .file-chip).
-    await expect(page.locator('.filelist, .filerow, .fr-name').first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('.filelist, .filerow, .fr-name').first()).toBeVisible({
+      timeout: 5_000
+    });
     // pdf-merge shows the file count in the button label: "Merge 2 files"
     const result = await run(page, /^Merge/, 30_000);
     await expect(result).toContainText('.pdf');
@@ -299,7 +303,11 @@ test.describe('vid-compress', () => {
     await forceStMode(page);
     await page.goto('/t/vid-compress');
     await upload(page, [mp4()]);
-    await page.locator('.btn-row').getByRole('button', { name: /^Compress$/ }).first().click();
+    await page
+      .locator('.btn-row')
+      .getByRole('button', { name: /^Compress$/ })
+      .first()
+      .click();
 
     // Wait for the status note to appear (shows "Downloading engine…" then frame counts).
     await expect(page.locator('.tool-status')).toBeVisible({ timeout: 15_000 });

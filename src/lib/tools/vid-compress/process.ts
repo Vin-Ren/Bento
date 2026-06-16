@@ -49,7 +49,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const blob = new Blob([new Uint8Array(data)], { type: 'video/mp4' });
   const base = file.name.replace(/\.[^.]+$/, '');
   const delta = file.size > 0 ? Math.round((1 - blob.size / file.size) * 100) : 0;
-  console.log('[bento:vid-compress] Done', { output: `${base}-min.mp4`, size: blob.size, delta: `${delta}%` });
+  console.log('[bento:vid-compress] Done', {
+    output: `${base}-min.mp4`,
+    size: blob.size,
+    delta: `${delta}%`
+  });
   return {
     blob,
     name: `${base}-min.mp4`,

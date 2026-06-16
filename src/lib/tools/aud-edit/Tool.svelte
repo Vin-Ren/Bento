@@ -115,7 +115,10 @@
   // Manage result blob URL lifecycle
   $effect(() => {
     const r = result;
-    if (!r) { resultUrl = null; return; }
+    if (!r) {
+      resultUrl = null;
+      return;
+    }
     const url = URL.createObjectURL(r.blob);
     resultUrl = url;
     return () => URL.revokeObjectURL(url);
@@ -125,8 +128,10 @@
   $effect(() => {
     const canvas = canvasEl;
     const peaks = waveformPeaks;
-    const sf = startFrac, ef = endFrac;
-    const fi = fadeInFrac, fo = fadeOutFrac;
+    const sf = startFrac,
+      ef = endFrac;
+    const fi = fadeInFrac,
+      fo = fadeOutFrac;
     const pf = playFrac;
     if (canvas) drawWaveform(canvas, peaks, sf, ef, fi, fo, pf);
   });
@@ -177,7 +182,8 @@
   ) {
     const ctx2d = canvas.getContext('2d');
     if (!ctx2d) return;
-    const W = canvas.width, H = canvas.height;
+    const W = canvas.width,
+      H = canvas.height;
     ctx2d.clearRect(0, 0, W, H);
 
     const n = peaks.length;
@@ -397,11 +403,16 @@
         bind:this={audioEl}
         src={audioUrl}
         preload="metadata"
-        onloadedmetadata={() => { if (audioEl && !duration) duration = audioEl.duration; }}
+        onloadedmetadata={() => {
+          if (audioEl && !duration) duration = audioEl.duration;
+        }}
         ontimeupdate={onTimeUpdate}
         onplay={() => (playing = true)}
         onpause={() => (playing = false)}
-        onended={() => { playing = false; if (audioEl) audioEl.currentTime = trimStart; }}
+        onended={() => {
+          playing = false;
+          if (audioEl) audioEl.currentTime = trimStart;
+        }}
         style="display:none"
       ></audio>
     {/if}
@@ -451,15 +462,24 @@
           {#if fadeOut > 0 && fadeOutFrac > 0}
             <div
               class="tl-fade-out"
-              style="left:{(startFrac + (endFrac - startFrac) * (1 - fadeOutFrac)) * 100}%;width:{(endFrac - startFrac) * fadeOutFrac * 100}%"
+              style="left:{(startFrac + (endFrac - startFrac) * (1 - fadeOutFrac)) *
+                100}%;width:{(endFrac - startFrac) * fadeOutFrac * 100}%"
             ></div>
           {/if}
 
           <!-- Trim start handle -->
-          <div class="tl-handle tl-hl" style="left:{startFrac * 100}%" title="Drag to set trim start"></div>
+          <div
+            class="tl-handle tl-hl"
+            style="left:{startFrac * 100}%"
+            title="Drag to set trim start"
+          ></div>
 
           <!-- Trim end handle -->
-          <div class="tl-handle tl-hr" style="left:{endFrac * 100}%" title="Drag to set trim end"></div>
+          <div
+            class="tl-handle tl-hr"
+            style="left:{endFrac * 100}%"
+            title="Drag to set trim end"
+          ></div>
         </div>
 
         <!-- Playback row -->
@@ -494,19 +514,43 @@
           Gain<span class="ctrl-hint mono">louder / quieter</span>
         </div>
         <div class="ctrl-field">
-          <Range value={gain} min={-20} max={20} step={1} unit="dB" label="Gain" onChange={(v) => (gain = v)} />
+          <Range
+            value={gain}
+            min={-20}
+            max={20}
+            step={1}
+            unit="dB"
+            label="Gain"
+            onChange={(v) => (gain = v)}
+          />
         </div>
       </div>
       <div class="ctrl-row">
         <div class="ctrl-label">Fade in</div>
         <div class="ctrl-field">
-          <Range value={fadeIn} min={0} max={5} step={0.5} unit="s" label="Fade in" onChange={(v) => (fadeIn = v)} />
+          <Range
+            value={fadeIn}
+            min={0}
+            max={5}
+            step={0.5}
+            unit="s"
+            label="Fade in"
+            onChange={(v) => (fadeIn = v)}
+          />
         </div>
       </div>
       <div class="ctrl-row">
         <div class="ctrl-label">Fade out</div>
         <div class="ctrl-field">
-          <Range value={fadeOut} min={0} max={5} step={0.5} unit="s" label="Fade out" onChange={(v) => (fadeOut = v)} />
+          <Range
+            value={fadeOut}
+            min={0}
+            max={5}
+            step={0.5}
+            unit="s"
+            label="Fade out"
+            onChange={(v) => (fadeOut = v)}
+          />
         </div>
       </div>
     </div>
@@ -517,7 +561,8 @@
       </button>
       <span class="btn-note mono">
         {format.toUpperCase()}{gain !== 0 ? ` / ${gain > 0 ? '+' : ''}${gain} dB` : ''}
-        {#if trimStart > 0 || trimEnd > 0} / {formatTime(trimDuration)}{/if}
+        {#if trimStart > 0 || trimEnd > 0}
+          / {formatTime(trimDuration)}{/if}
       </span>
     </div>
 
@@ -569,14 +614,21 @@
     font-size: 10.5px;
     color: var(--muted);
   }
-  .tl-t-cur { min-width: 38px; }
+  .tl-t-cur {
+    min-width: 38px;
+  }
   .tl-t-mid {
     flex: 1;
     text-align: center;
     color: var(--ink);
   }
-  .tl-t-muted { color: var(--muted); }
-  .tl-t-total { min-width: 38px; text-align: right; }
+  .tl-t-muted {
+    color: var(--muted);
+  }
+  .tl-t-total {
+    min-width: 38px;
+    text-align: right;
+  }
 
   .tl-bar {
     position: relative;
@@ -588,7 +640,9 @@
     user-select: none;
     touch-action: none;
   }
-  .tl-bar.tl-bar-drag { cursor: ew-resize; }
+  .tl-bar.tl-bar-drag {
+    cursor: ew-resize;
+  }
 
   .tl-canvas {
     position: absolute;
@@ -617,8 +671,12 @@
     pointer-events: none;
     opacity: 0.28;
   }
-  .tl-fade-in  { background: linear-gradient(to right, #d4a000, transparent); }
-  .tl-fade-out { background: linear-gradient(to left,  #d4a000, transparent); }
+  .tl-fade-in {
+    background: linear-gradient(to right, #d4a000, transparent);
+  }
+  .tl-fade-out {
+    background: linear-gradient(to left, #d4a000, transparent);
+  }
 
   /* Trim handles */
   .tl-handle {
@@ -662,7 +720,9 @@
     padding: 5px 14px;
     cursor: pointer;
   }
-  .tl-play:hover { opacity: 0.82; }
+  .tl-play:hover {
+    opacity: 0.82;
+  }
   .tl-hint {
     font-size: 10px;
     color: var(--muted);

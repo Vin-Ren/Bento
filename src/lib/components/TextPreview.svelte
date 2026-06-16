@@ -105,7 +105,8 @@
 <div class="tp">
   <div class="tp-head">
     {#if label}<span class="tp-label mono">{label}</span>{/if}
-    {#if !loading}<span class="tp-meta mono">{lineCount} line{lineCount === 1 ? '' : 's'}</span>{/if}
+    {#if !loading}<span class="tp-meta mono">{lineCount} line{lineCount === 1 ? '' : 's'}</span
+      >{/if}
     <div class="tp-actions">
       {#if isMd && !loading}
         <div class="tp-seg">
@@ -182,7 +183,9 @@
     padding: 4px 10px;
     cursor: pointer;
     color: var(--ink);
-    transition: background 100ms, color 100ms;
+    transition:
+      background 100ms,
+      color 100ms;
   }
   .tp-copy:hover {
     background: var(--ink);

@@ -40,7 +40,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   onProgress?.(1);
   const blob = bytesToBlob(out, 'application/pdf');
   const baseName = file.name.replace(/\.pdf$/i, '');
-  console.log('[bento:pdf-watermark] Done', { output: `${baseName}-watermarked.pdf`, pages: pages.length, size: blob.size });
+  console.log('[bento:pdf-watermark] Done', {
+    output: `${baseName}-watermarked.pdf`,
+    pages: pages.length,
+    size: blob.size
+  });
   return {
     blob,
     name: `${baseName}-watermarked.pdf`,

@@ -59,7 +59,12 @@ export const process: ProcessFn = async ({ files }, { values, onProgress }) => {
   gif.finish();
 
   const blob = bytesToBlob(gif.bytes(), 'image/gif');
-  console.log('[bento:gif-make] Done', { frames: files.length, width: w, height: h, size: blob.size });
+  console.log('[bento:gif-make] Done', {
+    frames: files.length,
+    width: w,
+    height: h,
+    size: blob.size
+  });
   return {
     blob,
     name: 'animation.gif',

@@ -105,7 +105,12 @@
   {:else}
     {#each featured as { t: tool, i } (tool.id)}
       {#if tool.flagship}
-        <FlagshipCell {tool} index={i} active={i === activeIdx} onHover={(idx) => (activeIdx = idx)} />
+        <FlagshipCell
+          {tool}
+          index={i}
+          active={i === activeIdx}
+          onHover={(idx) => (activeIdx = idx)}
+        />
       {:else}
         <ToolCell {tool} index={i} active={i === activeIdx} onHover={(idx) => (activeIdx = idx)} />
       {/if}

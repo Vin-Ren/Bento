@@ -40,7 +40,9 @@ function preprocessForOcr(canvas: HTMLCanvasElement): void {
   // Find 1st and 99th percentile to clip outliers before stretching
   const loTgt = n * 0.01;
   const hiTgt = n * 0.99;
-  let acc = 0, lo = 0, hi = 255;
+  let acc = 0,
+    lo = 0,
+    hi = 255;
   for (let v = 0; v < 256; v++) {
     acc += hist[v];
     if (acc < loTgt) lo = v;
@@ -68,7 +70,10 @@ function blobToCanvas(blob: Blob): Promise<HTMLCanvasElement> {
       URL.revokeObjectURL(url);
       resolve(canvas);
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not load image.')); };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Could not load image.'));
+    };
     img.src = url;
   });
 }

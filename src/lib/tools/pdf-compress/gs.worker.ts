@@ -43,7 +43,10 @@ async function fetchWithProgress(url: string): Promise<ArrayBuffer> {
 
   const out = new Uint8Array(received);
   let offset = 0;
-  for (const c of chunks) { out.set(c, offset); offset += c.length; }
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.length;
+  }
   return out.buffer;
 }
 

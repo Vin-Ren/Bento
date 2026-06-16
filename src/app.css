@@ -2140,8 +2140,12 @@ body {
 @keyframes tb-indeterminate {
   /* translateX is relative to the element's own width (35% of parent).
      -100% = just off-screen left; 300% = well past the right edge. */
-  0%   { transform: translateX(-100%); }
-  100% { transform: translateX(300%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
 }
 
 /* Live stage + percentage above the bar — turns "Working…" into "what + how far". */

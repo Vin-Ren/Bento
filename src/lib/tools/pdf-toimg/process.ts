@@ -52,7 +52,13 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   onProgress?.(0.97, 'Zipping…');
   const blob = await zip(entries, 0);
   onProgress?.(1);
-  console.log('[bento:pdf-toimg] Done', { output: `${base}-${ext}.zip`, pages: entries.length, fmt, dpi, size: blob.size });
+  console.log('[bento:pdf-toimg] Done', {
+    output: `${base}-${ext}.zip`,
+    pages: entries.length,
+    fmt,
+    dpi,
+    size: blob.size
+  });
   return {
     blob,
     name: `${base}-${ext}.zip`,

@@ -47,7 +47,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const blob = bytesToBlob(out, 'application/pdf');
   const base = file.name.replace(/\.pdf$/i, '');
   const n = targets.size;
-  console.log('[bento:pdf-rotate] Done', { output: `${base}-rotated.pdf`, pagesRotated: n, size: blob.size });
+  console.log('[bento:pdf-rotate] Done', {
+    output: `${base}-rotated.pdf`,
+    pagesRotated: n,
+    size: blob.size
+  });
   return {
     blob,
     name: `${base}-rotated.pdf`,

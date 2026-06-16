@@ -60,7 +60,11 @@ export const process: ProcessFn = async ({ files }, { values, onProgress }) => {
   onProgress?.(1);
   const blob = bytesToBlob(out, 'application/pdf');
   const base = files.length === 1 ? files[0].name.replace(/\.[^.]+$/, '') : 'images';
-  console.log('[bento:img-to-pdf] Done', { output: `${base}.pdf`, pages: pdf.getPageCount(), size: blob.size });
+  console.log('[bento:img-to-pdf] Done', {
+    output: `${base}.pdf`,
+    pages: pdf.getPageCount(),
+    size: blob.size
+  });
   return {
     blob,
     name: `${base}.pdf`,

@@ -107,7 +107,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const blob = await zip(entries, 0);
   onProgress?.(1);
   const base = file.name.replace(/\.[^.]+$/, '');
-  console.log('[bento:img-favicon] Done', { output: `${base}-favicon.zip`, sizes: PNG_OUTPUTS.length, zipSize: blob.size });
+  console.log('[bento:img-favicon] Done', {
+    output: `${base}-favicon.zip`,
+    sizes: PNG_OUTPUTS.length,
+    zipSize: blob.size
+  });
   return {
     blob,
     name: `${base}-favicon.zip`,

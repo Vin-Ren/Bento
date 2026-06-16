@@ -32,7 +32,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const out = await canvasToBlob(canvas, mime, mime === 'image/png' ? undefined : 0.92);
   onProgress?.(1);
   const base = file.name.replace(/\.[^.]+$/, '');
-  console.log('[bento:img-crop] Done', { output: `${base}-crop.${fmt}`, dims: `${sw}×${sh}`, size: out.size });
+  console.log('[bento:img-crop] Done', {
+    output: `${base}-crop.${fmt}`,
+    dims: `${sw}×${sh}`,
+    size: out.size
+  });
   return {
     blob: out,
     name: `${base}-crop.${fmt === 'jpg' ? 'jpg' : fmt}`,

@@ -3,9 +3,9 @@
  * Returns null if the string doesn't match.
  */
 export function parseTc(tc: string): number | null {
-	const m = tc.match(/^(\d+):(\d{2}):(\d{2})[.,](\d+)$/);
-	if (!m) return null;
-	return +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / Math.pow(10, m[4].length);
+  const m = tc.match(/^(\d+):(\d{2}):(\d{2})[.,](\d+)$/);
+  if (!m) return null;
+  return +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / Math.pow(10, m[4].length);
 }
 
 /**
@@ -13,9 +13,9 @@ export function parseTc(tc: string): number | null {
  * Shows "frame N / total" when total is known, otherwise "frame N".
  */
 export function frameNote(current: number, total: number | null): string {
-	return total != null
-		? `Compressing… frame ${current} / ${total}`
-		: `Compressing… frame ${current}`;
+  return total != null
+    ? `Compressing… frame ${current} / ${total}`
+    : `Compressing… frame ${current}`;
 }
 
 /**
@@ -24,5 +24,5 @@ export function frameNote(current: number, total: number | null): string {
  * "Downloading engine…" → "Downloading engine"
  */
 export function stagePrefix(note: string): string {
-	return note.split(/[…\-–]/)[0].trim();
+  return note.split(/[…\-–]/)[0].trim();
 }

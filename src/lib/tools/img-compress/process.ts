@@ -16,7 +16,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const base = file.name.replace(/\.[^.]+$/, '');
   const outExt = fmt === 'jpg' ? 'jpg' : fmt;
   const delta = file.size > 0 ? Math.round((1 - out.size / file.size) * 100) : 0;
-  console.log('[bento:img-compress] Done', { output: `${base}-min.${outExt}`, size: out.size, delta: `${delta}%` });
+  console.log('[bento:img-compress] Done', {
+    output: `${base}-min.${outExt}`,
+    size: out.size,
+    delta: `${delta}%`
+  });
   return {
     blob: out,
     name: `${base}-min.${outExt}`,

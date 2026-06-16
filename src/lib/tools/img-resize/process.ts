@@ -13,7 +13,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
 
   const ext = (file.name.match(/\.([^.]+)$/)?.[1] ?? 'png').toLowerCase();
   const fmt = ext === 'jpeg' ? 'jpg' : ext;
-  console.log('[bento:img-resize] Resizing', { from: `${src.width}×${src.height}`, to: `${w}×${h}`, fmt });
+  console.log('[bento:img-resize] Resizing', {
+    from: `${src.width}×${src.height}`,
+    to: `${w}×${h}`,
+    fmt
+  });
   const out = await encodeImage(file, { fmt, quality: 0.92, width: w, height: h });
   onProgress?.(1);
   const base = file.name.replace(/\.[^.]+$/, '');
