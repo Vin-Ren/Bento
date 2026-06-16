@@ -97,10 +97,13 @@ export interface RunOpts {
  * Transcode `file` with one ffmpeg invocation and return the output bytes.
  * Cleans up the in-memory FS afterwards so repeated runs don't leak.
  */
-// How long to wait for ff.exec() before giving up. The MT pthread core can hang
-// silently when spawned threads crash; this cap ensures the user sees an error
-// rather than an infinite spinner. 10 min is generous even for large files.
-const EXEC_TIMEOUT_MS = 10 * 60 * 1000;
+// Hard cap for ff.exec(): worker hangs (OOM crash on mobile) would otherwise
+// spin forever. 5 min covers even very large files on slow hardware.
+const EXEC_TIMEOUT_MS = 5 * 60 * 1000;
+
+// If no ffmpeg log line arrives for this many ms after encoding starts, assume
+// the worker was killed by the browser (mobile OOM) and surface a real error.
+const STALL_TIMEOUT_MS = 45_000;
 
 export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> {
   const ff = await getFFmpeg();
@@ -122,8 +125,22 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
   // Always collect log lines so we can surface them on failure.
   const logLines: string[] = [];
 
+  // Stall watchdog: reset on every log line; fires if the worker goes silent
+  // (common when the mobile browser kills it due to memory pressure).
+  let stallTimer: ReturnType<typeof setTimeout> | undefined;
+  let stallReject: ((e: Error) => void) | null = null;
+  const stallPromise = new Promise<never>((_, reject) => { stallReject = reject; });
+  function resetStall() {
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => {
+      const tail = logLines.slice(-5).join('\n');
+      stallReject!(new Error(`Video encoding stalled - the browser may have run out of memory.\n${tail}`));
+    }, STALL_TIMEOUT_MS);
+  }
+
   const onLog = ({ message }: { type: string; message: string }) => {
     logLines.push(message);
+    resetStall();
     if (!onProgress) return;
 
     // Parse input container duration: "  Duration: 00:01:30.45, ..."
@@ -163,13 +180,14 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
 
   try {
     await ff.writeFile(inName, await fetchFile(file));
+    resetStall(); // start the watchdog as soon as encode begins
     const execTimeout = new Promise<never>((_, reject) =>
       setTimeout(
         () => reject(new Error('Video encoding timed out. Try a shorter clip or smaller file.')),
         EXEC_TIMEOUT_MS
       )
     );
-    const exitCode = await Promise.race([ff.exec(args(inName, outName)), execTimeout]);
+    const exitCode = await Promise.race([ff.exec(args(inName, outName)), execTimeout, stallPromise]);
     if (exitCode !== 0) {
       const tail = logLines.slice(-8).join('\n');
       console.error('[bento:ffmpeg] exec failed (exit', exitCode, ')\n' + tail);
@@ -178,6 +196,7 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
     const data = await ff.readFile(outName);
     return data as Uint8Array;
   } finally {
+    clearTimeout(stallTimer);
     ff.off('progress', onProg);
     ff.off('log', onLog);
     // Best-effort cleanup; ignore "file not found" if exec failed early.
