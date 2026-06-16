@@ -19,11 +19,17 @@ let forceST = false;
 // detect this ahead of time, so instead we *attempt* MT, let the runFFmpeg crash
 // handler fall back to ST, and persist a flag here so this device skips MT on
 // every future run/session - it only ever pays the crash-and-retry cost once.
+//
+// The flag is versioned: the stored value must equal MT_BROKEN_VERSION to count.
+// Bump the version whenever MT handling changes (engine upgrade, args, retry
+// logic) so a stale "broken" verdict from an older build is discarded and MT is
+// re-evaluated on this device instead of pinning it to the slow ST core forever.
 const MT_BROKEN_KEY = 'bento:ffmpeg-mt-broken';
+const MT_BROKEN_VERSION = '2';
 
 function mtKnownBroken(): boolean {
   try {
-    return localStorage.getItem(MT_BROKEN_KEY) === '1';
+    return localStorage.getItem(MT_BROKEN_KEY) === MT_BROKEN_VERSION;
   } catch {
     return false; // storage blocked (private mode) - just try MT each session.
   }
@@ -33,7 +39,7 @@ function mtKnownBroken(): boolean {
 export function markMtBroken(): void {
   forceST = true;
   try {
-    localStorage.setItem(MT_BROKEN_KEY, '1');
+    localStorage.setItem(MT_BROKEN_KEY, MT_BROKEN_VERSION);
   } catch {
     /* storage blocked - in-memory forceST still skips MT this session. */
   }
