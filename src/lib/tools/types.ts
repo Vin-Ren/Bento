@@ -75,6 +75,10 @@ export interface ToolSpec {
   span?: 1 | 2;
   /** Set => external tile (e.g. SPLICE). No route, no process, excluded from chains. */
   external?: string;
+  /** Human brand / product name shown as a subtitle on the tile (e.g. "Splice"). */
+  brand?: string;
+  /** PWA deep-link: if set and the PWA is installed, prefer this over `external`. */
+  pwaUrl?: string;
   /** Chain IN: media types this tool ingests. */
   accepts?: Cat[];
   /** Chain OUT: what its result feeds next (null = terminal). */

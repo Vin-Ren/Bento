@@ -1,5 +1,5 @@
 import type { ToolSpec } from '../types';
-import { SPLICE_URL } from '$lib/config';
+import { SPLICE_URL, SPLICE_PWA_URL } from '$lib/config';
 
 export const spec: ToolSpec = {
   id: 'vid-editor',
@@ -8,6 +8,8 @@ export const spec: ToolSpec = {
   desc: 'Trim, split and arrange clips on a timeline, then export.',
   flagship: true,
   external: SPLICE_URL,
+  brand: 'Splice',
+  pwaUrl: SPLICE_PWA_URL,
   produces: null
 };
 

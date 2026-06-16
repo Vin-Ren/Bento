@@ -266,6 +266,14 @@ body {
   letter-spacing: -0.01em;
   margin-bottom: 6px;
 }
+.cell-brand {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted, #9a9590);
+  margin-top: -3px;
+  margin-bottom: 8px;
+}
 .cell.span2 .cell-name {
   font-size: 30px;
 }

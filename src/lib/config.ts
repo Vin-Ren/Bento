@@ -9,7 +9,10 @@ export const FEEDBACK_BASE_URL = env.PUBLIC_FEEDBACK_URL || 'http://localhost:87
 export const FEEDBACK_APP = 'bento';
 
 /** SPLICE (external video app) URL for the Video Editor launcher tile. */
-export const SPLICE_URL = env.PUBLIC_SPLICE_URL || 'https://splice.example';
+export const SPLICE_URL = env.PUBLIC_SPLICE_URL || 'https://splice.vinren.id';
+
+/** Splice PWA deep-link tried first when the PWA is detected as installed. */
+export const SPLICE_PWA_URL = env.PUBLIC_SPLICE_PWA_URL || 'https://splice.vinren.id';
 
 /** Public repo link (AGPL §13 source offer when img-removebg ships). */
 export const REPO_URL = env.PUBLIC_REPO_URL || 'https://github.com/Vin-Ren/Bento';

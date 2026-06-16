@@ -28,6 +28,30 @@
     onHover(index);
     prefetch();
   }
+
+  // If the tool has a pwaUrl, intercept left-clicks to check for an installed
+  // PWA and deep-link into it. Middle-click / right-click / keyboard open the
+  // default href (external URL) via normal browser behaviour.
+  async function handleClick(e: MouseEvent) {
+    if (!tool.pwaUrl || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    let target = tool.external ?? tool.pwaUrl;
+    if ('getInstalledRelatedApps' in navigator) {
+      try {
+        const apps = await (
+          navigator as Navigator & {
+            getInstalledRelatedApps: () => Promise<{ platform: string; url?: string; id?: string }[]>;
+          }
+        ).getInstalledRelatedApps();
+        if (apps.some((a) => a.url?.includes('splice.vinren.id') || a.id?.includes('splice.vinren.id'))) {
+          target = tool.pwaUrl;
+        }
+      } catch {
+        // unsupported or denied — fall through to external URL
+      }
+    }
+    window.open(target, '_blank', 'noopener');
+  }
 </script>
 
 <a
@@ -39,6 +63,7 @@
   data-tool={tool.id}
   onmouseenter={hover}
   onfocus={prefetch}
+  onclick={tool.pwaUrl ? handleClick : undefined}
 >
   <div class="flag-text">
     <div class="cell-top">
@@ -47,6 +72,7 @@
     </div>
     <div class="cell-divider"></div>
     <div class="cell-name flag-name">{tool.name}</div>
+    {#if tool.brand}<div class="cell-brand mono">{tool.brand}</div>{/if}
     <div class="cell-desc">{tool.desc}</div>
     <div class="cell-foot">
       <span class="cell-ext mono" class:is-external={external}
