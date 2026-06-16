@@ -31,8 +31,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
     onProgress: (f, note) => onProgress?.(LOAD_W + f * (1 - LOAD_W), note ?? 'Compressing…'),
     args: (i, o) => {
       const a = ['-i', i, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf)];
-      // Cap height without upscaling; keep width even (libx264 needs even dims).
-      if (resolution !== 'keep') a.push('-vf', `scale=-2:'min(${resolution},ih)'`);
+      // Cap height without upscaling; keep both dims even (libx264 requires it).
+      // trunc(…/2)*2 rounds down to the nearest even number so an odd source
+      // height doesn't cause "height not divisible by 2" at encode time.
+      if (resolution !== 'keep')
+        a.push('-vf', `scale=trunc(iw/2)*2:trunc(min(${resolution},ih)/2)*2`);
       if (mute) a.push('-an');
       else a.push('-c:a', 'aac', '-b:a', '128k');
       // faststart moves the moov atom up front so the result streams/seeks well.
