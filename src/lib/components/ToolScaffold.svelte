@@ -20,6 +20,11 @@
 
   // ~100 MB soft warning threshold (§R6 input guard).
   const SIZE_WARN = 100 * 1024 * 1024;
+  // ~20 MB threshold for the mobile performance hint (ST core is single-threaded).
+  const MOBILE_SIZE_WARN = 20 * 1024 * 1024;
+  const isMobile =
+    typeof navigator !== 'undefined' &&
+    (/Mobi|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1);
 
   let files = $state<File[]>(untrack(() => (initialFile ? [initialFile] : [])));
   let vals = $state<Record<string, unknown>>(untrack(() => ({ ...(spec.defaults ?? {}) })));
@@ -86,6 +91,7 @@
       !fileIsVideo &&
       (file.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)$/i.test(file.name))
   );
+  const mobileHeavy = $derived(isMobile && !!file && file.size > MOBILE_SIZE_WARN && fileIsVideo);
   // Multi-file tools (merge) manage their own list - skip the scaffold preview.
   const filePreviewable = $derived(
     !spec.multiple && (fileIsImage || fileIsPdf || fileIsVideo || fileIsAudio)
@@ -251,6 +257,12 @@
     {#if oversized}
       <p class="tool-warn">
         Large file (&gt;100 MB) - processing may be slow or run out of memory.
+      </p>
+    {/if}
+
+    {#if mobileHeavy}
+      <p class="tool-warn">
+        Large video on mobile - processing will be slow. For best performance, use a laptop or desktop.
       </p>
     {/if}
 
