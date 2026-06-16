@@ -38,8 +38,9 @@
     let target = tool.external ?? tool.pwaUrl;
     // Open the window synchronously while still inside the user-gesture handler so
     // mobile browsers don't block it as a popup. Then update the URL after the async
-    // installed-app check (or close it on error).
-    const win = window.open('', '_blank', 'noopener');
+    // installed-app check (or close it on error). Do NOT pass 'noopener' here:
+    // it makes window.open return null, leaving the blank tab stranded.
+    const win = window.open('', '_blank');
     if ('getInstalledRelatedApps' in navigator) {
       try {
         const apps = await (
@@ -57,7 +58,7 @@
           target = tool.pwaUrl;
         }
       } catch {
-        // unsupported or denied — fall through to external URL
+        // unsupported or denied - fall through to external URL
       }
     }
     if (win) win.location.href = target;
