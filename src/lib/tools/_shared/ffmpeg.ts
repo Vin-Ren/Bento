@@ -11,9 +11,12 @@ import { parseTc, frameNote } from '$lib/utils/videoProgress';
 
 let instance: FFmpeg | null = null;
 let loading: Promise<FFmpeg> | null = null;
+// Set after an MT exec crash so the next getFFmpeg() loads ST instead.
+let forceST = false;
 
 /** True when the multi-thread core can run (SharedArrayBuffer available). */
 export const ffmpegMultithread = (): boolean => {
+  if (forceST) return false;
   if (typeof globalThis === 'undefined') return false;
   if (!(globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated) return false;
   // MT wasm pthread crashes on mobile browsers with "null function or function
@@ -113,7 +116,7 @@ const EXEC_TIMEOUT_MS = 5 * 60 * 1000;
 // the worker was killed by the browser (mobile OOM) and surface a real error.
 const STALL_TIMEOUT_MS = 45_000;
 
-export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> {
+export async function runFFmpeg(file: Blob, opts: RunOpts, _retried = false): Promise<Uint8Array> {
   const ff = await getFFmpeg();
   const { inName, outName, args, onProgress } = opts;
 
@@ -199,11 +202,20 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
     try {
       exitCode = await Promise.race([ff.exec(args(inName, outName)), execTimeout, stallPromise]);
     } catch (e) {
-      // Worker crashed (null rejection from @ffmpeg/ffmpeg, or stall/timeout Error).
-      // Discard the dead instance so the next run reloads a fresh one.
+      // Worker crashed (null rejection from @ffmpeg/ffmpeg) or stalled.
+      // Discard the dead instance so the next load starts fresh.
       instance = null;
       loading = null;
       const tail = logLines.slice(-5).join('\n');
+      const stalled = e instanceof Error && e.message.startsWith('Video encoding stalled');
+      const crashed = !(e instanceof Error); // null rejection = wasm worker crash
+      // Auto-retry once with the ST core - it's slower but avoids MT wasm ABI issues.
+      if (!_retried && (crashed || stalled)) {
+        console.warn('[bento:ffmpeg] exec failed, retrying with ST core:', e, '\n' + tail);
+        forceST = true;
+        opts.onProgress?.(-1, 'Retrying with compatible engine...');
+        return runFFmpeg(file, opts, true);
+      }
       if (e instanceof Error) throw new Error(`${e.message}\n${tail}`);
       console.error('[bento:ffmpeg] worker crashed:', e);
       throw new Error(`FFmpeg worker crashed.\n${tail}`);
