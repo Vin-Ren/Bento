@@ -71,13 +71,32 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
       onProgress?.(f, 'Loading ghostscript (first run ~16 MB)…');
     }, 200);
     const stopLoadTimer = () => {
-      if (loadTimer) {
-        clearInterval(loadTimer);
-        loadTimer = undefined;
-      }
+      if (loadTimer) { clearInterval(loadTimer); loadTimer = undefined; }
     };
+
+    // Compression-phase fallback timer: advances the bar through the compression
+    // range at a nominal pace so it never appears stuck when GS page events are
+    // absent or sparse. Page events override this with accurate fractions via the
+    // estimator's never-go-backward guarantee — the timer is just a floor.
+    // Nominal: 1.5 s/page (minimum 6 s), capped at 90 % so we never hit 100 % early.
+    let compressTimer: ReturnType<typeof setInterval> | undefined;
+    let compressStart = 0;
+    const NOMINAL_COMPRESS_MS = Math.max(6000, totalPages * 1500);
+    const startCompressTimer = () => {
+      compressStart = Date.now();
+      compressTimer = setInterval(() => {
+        const t = Math.min(0.9, (Date.now() - compressStart) / NOMINAL_COMPRESS_MS);
+        // No note: don't overwrite page-specific status; just silently advance the bar.
+        onProgress?.(LOAD_W + t * (1 - LOAD_W));
+      }, 400);
+    };
+    const stopCompressTimer = () => {
+      if (compressTimer) { clearInterval(compressTimer); compressTimer = undefined; }
+    };
+
     const cleanup = () => {
       stopLoadTimer();
+      stopCompressTimer();
       worker.terminate();
     };
 
@@ -89,11 +108,12 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     worker.onmessage = (e: MessageEvent) => {
       const msg = e.data;
       if (msg.type === 'loaded') {
-        // Engine ready: anchor to exactly LOAD_W so the estimator stops creeping.
-        // Passing -1 here would let the indeterminate creep run past the per-page
-        // fractions (e.g. page 4/22 ≈ 35%) and the bar would get stuck high.
+        // Anchor at LOAD_W (stops creep from overshooting) then start the
+        // compression fallback timer so the bar keeps moving even when GS
+        // doesn't emit parseable "Page N" lines.
         stopLoadTimer();
         onProgress?.(LOAD_W, 'Compressing…');
+        startCompressTimer();
       } else if (msg.type === 'page') {
         stopLoadTimer();
         const p = msg.page as number;
