@@ -2136,6 +2136,75 @@ body {
   100% { transform: translateX(300%); }
 }
 
+/* Live stage + percentage above the bar — turns "Working…" into "what + how far". */
+.tool-status {
+  margin-top: 22px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+/* When the status line is present the bar sits tight beneath it (bespoke tools that
+   render the bar alone keep the full 22px top margin). */
+.tool-status + .tool-progress {
+  margin-top: 8px;
+}
+.tool-status-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-status-meta {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.tool-status-eta {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.tool-status-pct {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Per-run stage log (heavy tools) — collapsible, auto-scrolls to the newest line. */
+.tool-log {
+  margin-top: 14px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+}
+.tool-log-summary {
+  cursor: pointer;
+  padding: 6px 10px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  user-select: none;
+}
+.tool-log-body {
+  max-height: 150px;
+  overflow: hidden auto;
+  border-top: 2px solid var(--ink);
+  padding: 8px 10px;
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--muted);
+  overscroll-behavior: contain;
+}
+.tool-log-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.tool-log-line:last-child {
+  color: var(--ink);
+}
+
 /* size / input warnings */
 .tool-warn {
   font-family: 'IBM Plex Mono', monospace;

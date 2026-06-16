@@ -12,7 +12,14 @@ const config = {
       fallback: undefined,
       precompress: false,
       strict: true
-    })
+    }),
+    // Don't auto-register the service worker. In dev SvelteKit serves it via
+    // `/@fs/.../service-worker.ts`, which can trip Vite's fs allow list, and it isn't
+    // needed there: dev gets cross-origin isolation from Vite server headers (see
+    // vite.config.ts). We register it manually in production only (see +layout.svelte).
+    serviceWorker: {
+      register: false
+    }
   }
 };
 

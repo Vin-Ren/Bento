@@ -10,6 +10,7 @@
 
   import { page } from '$app/stores';
   import { afterNavigate } from '$app/navigation';
+  import { dev } from '$app/environment';
   import { onMount } from 'svelte';
   import { REPO_URL, PORTFOLIO_URL } from '$lib/config';
   import { bootstrapCOI } from '$lib/coi';
@@ -19,8 +20,18 @@
 
   let { children } = $props();
 
-  // Gain cross-origin isolation (for ffmpeg.wasm-mt) once the SW controls us.
-  onMount(bootstrapCOI);
+  // Production only: register the PWA service worker (SvelteKit auto-registration is
+  // off — see svelte.config.js). It injects COOP/COEP so the static host becomes
+  // cross-origin isolated; bootstrapCOI then reloads once to pick that up. In dev the
+  // SW is skipped — Vite server headers already provide isolation.
+  onMount(() => {
+    if (!dev && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js').catch((err) => {
+        console.warn('[sw] registration failed', err);
+      });
+    }
+    bootstrapCOI();
+  });
 
   const path = $derived($page.url.pathname);
   const atFeedback = $derived(path.endsWith('/feedback'));

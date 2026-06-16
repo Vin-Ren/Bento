@@ -67,16 +67,18 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const inName = `input.${ext}`;
   const outName = `output.${fmt.ext}`;
 
-  onProgress?.(-1, 'Loading engine…');
+  // One continuous bar: engine download (first slice) then the transcode (the rest).
+  const LOAD_W = 0.2;
   console.log('[bento:aud-edit] Loading ffmpeg engine');
-  await getFFmpeg();
+  onProgress?.(0, 'Downloading engine…');
+  await getFFmpeg((d) => onProgress?.(d * LOAD_W, 'Downloading engine…'));
 
-  onProgress?.(0, 'Processing…');
+  onProgress?.(LOAD_W, 'Processing…');
   console.log('[bento:aud-edit] Processing audio', { format: fmt.ext, gain, fadeIn, fadeOut, dur });
   const data = await runFFmpeg(file, {
     inName,
     outName,
-    onProgress: (f) => onProgress?.(f, 'Processing…'),
+    onProgress: (f) => onProgress?.(LOAD_W + f * (1 - LOAD_W), 'Processing…'),
     args: (i, o) => {
       const a: string[] = [];
       if (start > 0) a.push('-ss', String(start)); // input seek (fast + accurate enough)

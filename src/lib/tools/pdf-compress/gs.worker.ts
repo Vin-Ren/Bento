@@ -36,6 +36,11 @@ self.onmessage = async (e: MessageEvent<RunMsg>) => {
       printErr: () => {}
     });
 
+    // Engine + wasm are now downloaded and initialised. Signal this explicitly so the
+    // UI can leave the "loading" stage even if Ghostscript prints no parseable "Page N"
+    // lines for this document (the page parsing above is best-effort, not guaranteed).
+    post({ type: 'loaded' });
+
     gs.FS.writeFile('/input.pdf', new Uint8Array(inputBytes));
     gs.callMain(args);
     const out = gs.FS.readFile('/output.pdf');

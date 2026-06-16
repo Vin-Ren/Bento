@@ -15,17 +15,20 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const inName = `input.${ext}`;
   const outName = 'output.mp4';
 
-  // Load the (possibly large) core first so the bar can show a real stage.
-  onProgress?.(-1, 'Loading engine…');
+  // One continuous 0..1 bar across both stages: the engine download is the first
+  // slice, the encode the rest. The first run pays the download; later runs reuse the
+  // cached core and jump straight to encoding.
+  const LOAD_W = 0.2;
   console.log('[bento:vid-compress] Loading ffmpeg engine');
-  await getFFmpeg();
+  onProgress?.(0, 'Downloading engine…');
+  await getFFmpeg((d) => onProgress?.(d * LOAD_W, 'Downloading engine…'));
 
   console.log('[bento:vid-compress] Compressing', { crf, resolution, mute });
-  onProgress?.(0, 'Compressing…');
+  onProgress?.(LOAD_W, 'Compressing…');
   const data = await runFFmpeg(file, {
     inName,
     outName,
-    onProgress: (f) => onProgress?.(f, 'Compressing…'),
+    onProgress: (f) => onProgress?.(LOAD_W + f * (1 - LOAD_W), 'Compressing…'),
     args: (i, o) => {
       const a = ['-i', i, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf)];
       // Cap height without upscaling; keep width even (libx264 needs even dims).

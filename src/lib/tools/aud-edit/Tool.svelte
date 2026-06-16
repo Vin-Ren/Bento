@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, onDestroy } from 'svelte';
   import type { ToolResult, ToolUIProps } from '../types';
   import FileDropZone from '$lib/components/FileDropZone.svelte';
   import ResultStrip from '$lib/components/ResultStrip.svelte';
@@ -7,6 +7,7 @@
   import Range from '$lib/components/controls/Range.svelte';
   import { bench } from '$lib/bench/store.svelte';
   import { formatSize } from '$lib/utils/formatSize';
+  import { ProgressEstimator, formatEta } from '$lib/utils/progressEstimator';
 
   let { spec, process, initialFile = null }: ToolUIProps = $props();
 
@@ -15,11 +16,31 @@
 
   // Processing
   let busy = $state(false);
-  let progressVal = $state(0);
+  let progressVal = $state(0); // smoothed 0..1 bar value
+  let eta = $state<number | null>(null); // smoothed seconds-to-completion
   let progressNote = $state('');
   let result = $state<ToolResult | null>(null);
   let error = $state<string | null>(null);
   let status = $state('');
+
+  // Smooth the raw fraction into a moving bar + ETA (shared with ToolScaffold).
+  const estimator = new ProgressEstimator();
+  let rafId = 0;
+  function startProgressLoop() {
+    cancelAnimationFrame(rafId);
+    const frame = () => {
+      const { progress, eta: e } = estimator.tick();
+      progressVal = progress;
+      eta = e;
+      rafId = requestAnimationFrame(frame);
+    };
+    rafId = requestAnimationFrame(frame);
+  }
+  function stopProgressLoop() {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  onDestroy(stopProgressLoop);
 
   // Controls
   let format = $state('mp3');
@@ -297,11 +318,14 @@
     if (!file) return;
     const seq = ++runSeq;
     busy = true;
-    progressVal = -1;
+    progressVal = 0;
+    eta = null;
     progressNote = '';
     error = null;
     result = null;
     status = 'Working...';
+    estimator.start();
+    startProgressLoop();
     if (audioEl) audioEl.pause();
 
     try {
@@ -311,12 +335,15 @@
           values: processVals,
           onProgress: (f, note) => {
             if (seq !== runSeq) return;
-            progressVal = f;
+            estimator.setRaw(f);
             if (note) progressNote = note;
           }
         }
       );
       if (seq !== runSeq) return;
+      estimator.finish();
+      progressVal = 1;
+      eta = 0;
       result = r;
       status = `${r.name} ready`;
       await bench.add({
@@ -336,6 +363,8 @@
       if (seq === runSeq) {
         busy = false;
         progressVal = 0;
+        eta = null;
+        stopProgressLoop();
       }
     }
   }
@@ -493,15 +522,16 @@
     </div>
 
     {#if busy}
-      <div class="tool-progress" class:indeterminate={progressVal < 0} aria-hidden="true">
-        <div
-          class="tool-progress-fill"
-          style={progressVal >= 0 ? `width:${Math.round(progressVal * 100)}%` : ''}
-        ></div>
+      <div class="tool-status mono" aria-hidden="true">
+        <span class="tool-status-note">{progressNote || 'Working…'}</span>
+        <span class="tool-status-meta">
+          {#if eta != null}<span class="tool-status-eta">{formatEta(eta)}</span>{/if}
+          <span class="tool-status-pct">{Math.round(progressVal * 100)}%</span>
+        </span>
       </div>
-      {#if progressNote}
-        <div class="tl-prog-note mono">{progressNote}</div>
-      {/if}
+      <div class="tool-progress" aria-hidden="true">
+        <div class="tool-progress-fill" style="width:{Math.round(progressVal * 100)}%"></div>
+      </div>
     {/if}
 
     {#if error}
@@ -635,13 +665,6 @@
   .tl-play:hover { opacity: 0.82; }
   .tl-hint {
     font-size: 10px;
-    color: var(--muted);
-  }
-
-  /* Progress note */
-  .tl-prog-note {
-    margin-top: 6px;
-    font-size: 11px;
     color: var(--muted);
   }
 

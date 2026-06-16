@@ -22,15 +22,24 @@ export const ffmpegMultithread = (): boolean =>
 // surfaces a real error rather than an endless spinner.
 const LOAD_TIMEOUT_MS = 45_000;
 
-async function create(): Promise<FFmpeg> {
+async function create(onLoadProgress?: (frac: number) => void): Promise<FFmpeg> {
   const mt = ffmpegMultithread();
   const dir = mt ? 'mt' : 'st';
   const base = new URL(`${import.meta.env.BASE_URL}ffmpeg/${dir}`, location.origin).href;
 
   const ff = new FFmpeg();
+  // The wasm core is by far the largest download (tens of MB), so streaming its byte
+  // progress stands in for "engine loading" and gives the bar a real fraction instead
+  // of a dead spinner. The small JS shims are fetched plainly.
+  const wasmURL = await toBlobURL(
+    `${base}/ffmpeg-core.wasm`,
+    'application/wasm',
+    true,
+    ({ received, total }) => onLoadProgress?.(total > 0 ? received / total : -1)
+  );
   const load = ff.load({
     coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
-    wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm'),
+    wasmURL,
     // The pthread worker only exists in the multi-thread build.
     ...(mt
       ? { workerURL: await toBlobURL(`${base}/ffmpeg-core.worker.js`, 'text/javascript') }
@@ -52,12 +61,16 @@ async function create(): Promise<FFmpeg> {
   return ff;
 }
 
-/** Get the shared FFmpeg instance, loading the core on first use. */
-export function getFFmpeg(): Promise<FFmpeg> {
+/**
+ * Get the shared FFmpeg instance, loading the core on first use. `onLoadProgress`
+ * (0..1) reports the wasm-core download on that first load; later calls resolve
+ * instantly (already cached) and never invoke it.
+ */
+export function getFFmpeg(onLoadProgress?: (frac: number) => void): Promise<FFmpeg> {
   if (instance) return Promise.resolve(instance);
   if (!loading) {
     // Drop the cached promise on failure so a retry (Try again) can reload.
-    loading = create().then(
+    loading = create(onLoadProgress).then(
       (ff) => (instance = ff),
       (e) => {
         loading = null;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, onDestroy } from 'svelte';
   import type { ToolResult, ToolUIProps } from '$lib/tools/types';
   import FileDropZone from './FileDropZone.svelte';
   import ResultStrip from './ResultStrip.svelte';
@@ -13,6 +13,7 @@
   import DimRow from './controls/DimRow.svelte';
   import { bench } from '$lib/bench/store.svelte';
   import { formatSize } from '$lib/utils/formatSize';
+  import { ProgressEstimator, formatEta } from '$lib/utils/progressEstimator';
 
   let { spec, process, initialFile = null }: ToolUIProps = $props();
 
@@ -22,12 +23,49 @@
   let files = $state<File[]>(untrack(() => (initialFile ? [initialFile] : [])));
   let vals = $state<Record<string, unknown>>(untrack(() => ({ ...(spec.defaults ?? {}) })));
   let busy = $state(false);
-  let progress = $state(0); // 0..1, -1 = indeterminate
+  let progress = $state(0); // smoothed 0..1 bar value (driven by the estimator)
+  let eta = $state<number | null>(null); // smoothed seconds-to-completion
   let result = $state<ToolResult | null>(null);
   let error = $state<string | null>(null);
-  let status = $state(''); // aria-live text
+  let status = $state(''); // aria-live text + current stage shown by the progress UI
+  let log = $state<string[]>([]); // per-run stage log (heavy tools only)
   let committed = $state(false); // current result already filed to the bench?
+  let logEl = $state<HTMLDivElement | undefined>(); // log scroll container
   let runSeq = 0; // run token: ignore completions superseded by a newer run
+
+  // Smooths the raw (sometimes gappy) fraction into a moving bar + stable ETA, and
+  // creeps when a stage reports no number. Driven by a rAF loop while busy.
+  const estimator = new ProgressEstimator();
+  let rafId = 0;
+  function startProgressLoop() {
+    cancelAnimationFrame(rafId);
+    const frame = () => {
+      const { progress: p, eta: e } = estimator.tick();
+      progress = p;
+      eta = e;
+      rafId = requestAnimationFrame(frame);
+    };
+    rafId = requestAnimationFrame(frame);
+  }
+  function stopProgressLoop() {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  onDestroy(stopProgressLoop);
+
+  // Append a timestamped line to the run log. Heavy engines (ffmpeg/ghostscript/OCR)
+  // move through distinct stages — load → process → finalize — so a short log gives a
+  // sense of *what* is happening, not just that something is.
+  function logLine(msg: string) {
+    const t = new Date().toLocaleTimeString([], { hour12: false });
+    log.push(`${t}  ${msg}`);
+  }
+
+  // Keep the log scrolled to the newest line as it grows.
+  $effect(() => {
+    log.length;
+    if (logEl) logEl.scrollTop = logEl.scrollHeight;
+  });
 
   const file = $derived(files[0] ?? null);
   const oversized = $derived(files.some((f) => f.size > SIZE_WARN));
@@ -113,8 +151,14 @@
     busy = true;
     error = null;
     if (!keepPrev) result = null;
-    progress = -1;
     status = 'Working…';
+    estimator.start();
+    progress = 0;
+    eta = null;
+    startProgressLoop();
+    // Reset the log per run; only heavy (non-live) tools accumulate one — live tools
+    // re-run on every keystroke and have nothing worth logging.
+    if (!spec.live) log = [];
     try {
       const r = await process(
         { file, files },
@@ -122,25 +166,39 @@
           values: vals,
           onProgress: (f, note) => {
             if (seq !== runSeq) return;
-            progress = f;
-            if (note) status = note;
+            // Feed the raw fraction to the estimator (the rAF loop renders it); -1 lets
+            // it creep so the bar never sits dead.
+            estimator.setRaw(f);
+            // Log each NEW stage note (not every tick) so the log narrates stages
+            // while the bar/percentage carries the fine-grained progress.
+            if (note && note !== status) {
+              if (!spec.live) logLine(note);
+              status = note;
+            }
           }
         }
       );
       if (seq !== runSeq) return; // superseded by a newer run
+      estimator.finish();
+      progress = 1;
+      eta = 0;
       result = r;
       committed = false;
       status = `${r.name} ready`;
+      if (!spec.live) logLine(`Done · ${r.meta}`);
       if (commit) await commitToBench();
     } catch (e) {
       if (seq !== runSeq) return;
       error = e instanceof Error ? e.message : 'Something went wrong.';
       result = null;
       status = `Error: ${error}`;
+      if (!spec.live) logLine(`Error: ${error}`);
     } finally {
       if (seq === runSeq) {
         busy = false;
         progress = 0;
+        eta = null;
+        stopProgressLoop();
       }
     }
   }
@@ -279,12 +337,29 @@
     </div>
 
     {#if busy}
-      <div class="tool-progress" class:indeterminate={progress < 0} aria-hidden="true">
-        <div
-          class="tool-progress-fill"
-          style="width:{progress < 0 ? 35 : Math.round(progress * 100)}%"
-        ></div>
+      <div class="tool-status mono" aria-hidden="true">
+        <span class="tool-status-note">{status}</span>
+        <span class="tool-status-meta">
+          {#if eta != null}<span class="tool-status-eta">{formatEta(eta)}</span>{/if}
+          <span class="tool-status-pct">{Math.round(progress * 100)}%</span>
+        </span>
       </div>
+      <div class="tool-progress" aria-hidden="true">
+        <div class="tool-progress-fill" style="width:{Math.round(progress * 100)}%"></div>
+      </div>
+    {/if}
+
+    <!-- Per-run stage log for heavy engines: a short narrative the user can expand to
+         see what a long compress/OCR/remove-bg is actually doing. -->
+    {#if !spec.live && log.length}
+      <details class="tool-log" open>
+        <summary class="tool-log-summary mono">Log</summary>
+        <div class="tool-log-body mono" bind:this={logEl}>
+          {#each log as line}
+            <div class="tool-log-line">{line}</div>
+          {/each}
+        </div>
+      </details>
     {/if}
 
     {#if error}

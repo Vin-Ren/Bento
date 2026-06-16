@@ -1,7 +1,13 @@
 import type { ProcessFn } from '../types';
 import { formatSize, pct } from '$lib/utils/formatSize';
 import { bytesToBlob } from '../_shared/blob';
+import { PDFDocument } from 'pdf-lib';
 import GsWorker from './gs.worker?worker';
+
+// The engine download (~16 MB, first run) has no progress callback, so it gets the
+// first slice of the bar via a time estimate; per-page compression fills the rest.
+const LOAD_W = 0.2;
+const NOMINAL_LOAD_MS = 8000;
 
 const PRESET: Record<string, string> = { light: '/printer', balanced: '/ebook', strong: '/screen' };
 
@@ -41,12 +47,39 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     throw new Error('Could not read the file.');
   }
 
-  console.log('[bento:pdf-compress] Loading Ghostscript', { level, dpi });
-  onProgress?.(-1, 'Loading ghostscript (first run ~16 MB)…');
+  // Page count gives the compression stage a real fraction. Best-effort: skip silently
+  // for encrypted/odd PDFs (the page stage then falls back to the scaffold's estimate).
+  let totalPages = 0;
+  try {
+    const doc = await PDFDocument.load(input, { updateMetadata: false });
+    totalPages = doc.getPageCount();
+  } catch {
+    /* unknown total — fall back to indeterminate per-page progress */
+  }
+
+  console.log('[bento:pdf-compress] Loading Ghostscript', { level, dpi, totalPages });
+  onProgress?.(0, 'Loading ghostscript (first run ~16 MB)…');
 
   return new Promise((resolve, reject) => {
     const worker = new GsWorker();
-    const cleanup = () => worker.terminate();
+
+    // Ghostscript's wasm loads inside the worker with no download progress, so ramp the
+    // load slice by elapsed time until the first page report arrives.
+    const loadStart = Date.now();
+    let loadTimer: ReturnType<typeof setInterval> | undefined = setInterval(() => {
+      const f = Math.min(LOAD_W * 0.97, ((Date.now() - loadStart) / NOMINAL_LOAD_MS) * LOAD_W);
+      onProgress?.(f, 'Loading ghostscript (first run ~16 MB)…');
+    }, 200);
+    const stopLoadTimer = () => {
+      if (loadTimer) {
+        clearInterval(loadTimer);
+        loadTimer = undefined;
+      }
+    };
+    const cleanup = () => {
+      stopLoadTimer();
+      worker.terminate();
+    };
 
     signal?.addEventListener('abort', () => {
       cleanup();
@@ -55,9 +88,21 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
 
     worker.onmessage = (e: MessageEvent) => {
       const msg = e.data;
-      if (msg.type === 'page') {
-        console.log(`[bento:pdf-compress] Compressing page ${msg.page}`);
-        onProgress?.(-1, `Compressing page ${msg.page}…`);
+      if (msg.type === 'loaded') {
+        // Engine ready: leave the load stage now, regardless of page reporting. Hand off
+        // to indeterminate "Compressing…" — per-page messages (if any) refine it below.
+        stopLoadTimer();
+        onProgress?.(-1, 'Compressing…');
+      } else if (msg.type === 'page') {
+        stopLoadTimer();
+        const p = msg.page as number;
+        console.log(`[bento:pdf-compress] Compressing page ${p}${totalPages ? `/${totalPages}` : ''}`);
+        if (totalPages > 0) {
+          const frac = LOAD_W + Math.min(1, p / totalPages) * (1 - LOAD_W);
+          onProgress?.(frac, `Compressing page ${p} of ${totalPages}…`);
+        } else {
+          onProgress?.(-1, `Compressing page ${p}…`);
+        }
       } else if (msg.type === 'done') {
         cleanup();
         onProgress?.(1);
