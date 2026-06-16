@@ -125,12 +125,17 @@ export function makeWav(seconds = 0.4, rate = 8000): Buffer {
   return Buffer.concat([header, data]);
 }
 
-/** A minimal valid one-page PDF - enough for pdf-lib/pdfjs to open and render. */
+/**
+ * A minimal one-page PDF with a text content stream (Helvetica "Hello Bento").
+ * The text makes it usable for pdf-text extraction as well as all other PDF tools.
+ */
 export function makePdf(): Buffer {
+  const stream = 'BT /F1 12 Tf 72 120 Td (Hello Bento) Tj ET\n';
   const objs = [
     '<</Type/Catalog/Pages 2 0 R>>',
     '<</Type/Pages/Kids[3 0 R]/Count 1>>',
-    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<<>>>>'
+    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<</Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>/Contents 4 0 R>>`,
+    `<</Length ${stream.length}>>\nstream\n${stream}endstream`
   ];
   let pdf = '%PDF-1.4\n';
   const offsets: number[] = [];

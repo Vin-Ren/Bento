@@ -27,9 +27,11 @@ async function upload(page: Page, files: UploadFile[]) {
   await expect(page.locator('.file-chip')).toBeVisible();
 }
 
-/** Click the action button (by label regex), wait for result or error, return the result. */
+/** Click the action button (by label regex), wait for result or error, return the result.
+ * Scoped to .btn-row to avoid matching the feedback button whose accessible name also
+ * contains the tool name (e.g. "bug / request for Rotate PDF" matches /Rotate PDF/). */
 async function run(page: Page, action: RegExp, timeoutMs = 30_000) {
-  await page.getByRole('button', { name: action }).first().click();
+  await page.locator('.btn-row').getByRole('button', { name: action }).first().click();
   const result = page.locator('.result');
   const err = page.locator('.tool-error');
   await expect(result.or(err)).toBeVisible({ timeout: timeoutMs });
@@ -59,8 +61,10 @@ const mp4 = () => ({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: makeVideo(
 test.describe('img-compress', () => {
   test('compresses an image and returns a result', async ({ page }) => {
     await page.goto('/t/img-compress');
-    const result = await uploadAndRun(page, [png()], /Compress/);
-    await expect(result).toContainText('ready');
+    // img-compress is a live tool: result appears automatically after upload.
+    await upload(page, [png()]);
+    await expect(page.locator('.result')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.result')).toContainText('ready');
     await expect(page.getByRole('button', { name: /Download/ })).toBeVisible();
   });
 });
@@ -78,25 +82,32 @@ test.describe('img-resize', () => {
 test.describe('img-rotate', () => {
   test('rotates a PNG and returns a download', async ({ page }) => {
     await page.goto('/t/img-rotate');
+    // img-rotate is a live tool: result appears automatically after upload.
     await upload(page, [{ name: 'rect.png', mimeType: 'image/png', buffer: makeRectPng(16, 8) }]);
-    const result = await run(page, /Rotate/);
-    await expect(result).toContainText('ready');
+    await expect(page.locator('.result')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.result')).toContainText('ready');
   });
 });
 
 test.describe('img-crop', () => {
   test('crops an image and returns a download', async ({ page }) => {
     await page.goto('/t/img-crop');
-    await upload(page, [png()]);
-    const result = await run(page, /Crop/);
-    await expect(result).toContainText('ready');
+    await upload(page, [{ name: 'big.png', mimeType: 'image/png', buffer: makePng(64) }]);
+    // The crop tool renders an <img> (not a canvas); a default crop box is pre-selected.
+    await expect(page.locator('img[alt="crop target"]')).toBeVisible({ timeout: 10_000 });
+    // The Crop button is enabled once the image loads (cropPx.w > 0 from default selection).
+    const cropBtn = page.locator('.btn-row').getByRole('button', { name: /^Crop$/ });
+    await expect(cropBtn).toBeEnabled({ timeout: 5_000 });
+    await cropBtn.click();
+    await expect(page.locator('.result').or(page.locator('.tool-error'))).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.result')).toContainText('ready');
   });
 });
 
 test.describe('img-favicon', () => {
   test('generates a favicon ZIP from a PNG', async ({ page }) => {
     await page.goto('/t/img-favicon');
-    const result = await uploadAndRun(page, [png()], /Make Favicon/);
+    const result = await uploadAndRun(page, [png()], /Build Favicon Kit/);
     await expect(result).toContainText('.zip');
   });
 });
@@ -115,26 +126,27 @@ test.describe('svg-to-png', () => {
     'utf8'
   );
 
-  test('renders an SVG to PNG', async ({ page }) => {
+  test('rasterizes an SVG to PNG (live tool — no button click)', async ({ page }) => {
     await page.goto('/t/svg-to-png');
-    const result = await uploadAndRun(
-      page,
-      [{ name: 'icon.svg', mimeType: 'image/svg+xml', buffer: svgBuf }],
-      /Convert/
-    );
+    // svg-to-png is a live tool: result appears automatically after upload.
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles([{ name: 'icon.svg', mimeType: 'image/svg+xml', buffer: svgBuf }]);
+    const result = page.locator('.result');
+    await expect(result).toBeVisible({ timeout: 15_000 });
     await expect(result).toContainText('.png');
   });
 });
 
-// ── QR generator (no file input) ─────────────────────────────────────────────
+// ── QR generator (no file input, bespoke UI) ─────────────────────────────────
 
 test.describe('qr-generate', () => {
-  test('generates a QR code from text', async ({ page }) => {
+  test('renders a QR code and offers a download', async ({ page }) => {
     await page.goto('/t/qr-generate');
-    await expect(page.getByRole('heading', { name: 'QR Code Generator' })).toBeVisible();
-    // QR generator is live — just check that a result appears on page load.
-    await expect(page.locator('.result')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole('button', { name: /Download/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'QR Code' })).toBeVisible();
+    // QR tool renders a canvas/svg preview live — the Download image button is the signal.
+    await expect(page.getByRole('button', { name: /Download image/ })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: /Download image/ })).toBeEnabled();
   });
 });
 
@@ -156,7 +168,7 @@ test.describe('pdf-compress', () => {
   test('progress bar advances during compression', async ({ page }) => {
     await page.goto('/t/pdf-compress');
     await upload(page, [pdf()]);
-    await page.getByRole('button', { name: /Compress PDF/ }).click();
+    await page.locator('.btn-row').getByRole('button', { name: /Compress PDF/ }).click();
     // Wait for the bar to appear, then confirm it's visible and non-zero at some point.
     await expect(page.locator('.tool-progress')).toBeVisible({ timeout: 10_000 });
     // Result eventually appears (no hang test).
@@ -169,9 +181,13 @@ test.describe('pdf-compress', () => {
 test.describe('pdf-split', () => {
   test('splits a PDF by pages', async ({ page }) => {
     await page.goto('/t/pdf-split');
-    const result = await uploadAndRun(page, [pdf()], /Split/);
-    // Split returns a ZIP or individual PDF.
-    await expect(result).toBeVisible();
+    await upload(page, [pdf()]);
+    // Wait for pdf-lib to read the page count, then click the enabled action button.
+    const splitBtn = page.locator('.btn-row').getByRole('button', { name: /Split PDF/ });
+    await expect(splitBtn).toBeEnabled({ timeout: 10_000 });
+    await splitBtn.click();
+    await expect(page.locator('.result').or(page.locator('.tool-error'))).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.result')).toBeVisible();
     await expect(page.getByRole('button', { name: /Download/ })).toBeVisible();
   });
 });
@@ -179,7 +195,7 @@ test.describe('pdf-split', () => {
 test.describe('pdf-rotate', () => {
   test('rotates a PDF', async ({ page }) => {
     await page.goto('/t/pdf-rotate');
-    const result = await uploadAndRun(page, [pdf()], /Rotate/);
+    const result = await uploadAndRun(page, [pdf()], /Rotate PDF/);
     await expect(result).toContainText('.pdf');
   });
 });
@@ -187,14 +203,17 @@ test.describe('pdf-rotate', () => {
 test.describe('pdf-merge', () => {
   test('merges two PDFs into one', async ({ page }) => {
     await page.goto('/t/pdf-merge');
+    // pdf-merge uses a bespoke multi-file UI (not .file-chip); upload two files.
     await page
       .locator('input[type="file"]')
       .setInputFiles([
         { name: 'a.pdf', mimeType: 'application/pdf', buffer: makePdf() },
         { name: 'b.pdf', mimeType: 'application/pdf', buffer: makePdf() }
       ]);
-    await expect(page.locator('.file-chip')).toBeVisible();
-    const result = await run(page, /Merge/);
+    // Wait for the file list to appear (pdf-merge shows .filelist rows, not .file-chip).
+    await expect(page.locator('.filelist, .filerow, .fr-name').first()).toBeVisible({ timeout: 5_000 });
+    // pdf-merge shows the file count in the button label: "Merge 2 files"
+    const result = await run(page, /^Merge/, 30_000);
     await expect(result).toContainText('.pdf');
   });
 });
@@ -202,7 +221,7 @@ test.describe('pdf-merge', () => {
 test.describe('pdf-text', () => {
   test('extracts text from a PDF', async ({ page }) => {
     await page.goto('/t/pdf-text');
-    const result = await uploadAndRun(page, [pdf()], /Extract/);
+    const result = await uploadAndRun(page, [pdf()], /Extract Text/);
     await expect(result).toBeVisible();
     await expect(page.getByRole('button', { name: /Download/ })).toBeVisible();
   });
@@ -211,7 +230,7 @@ test.describe('pdf-text', () => {
 test.describe('pdf-toimg', () => {
   test('converts PDF pages to images', async ({ page }) => {
     await page.goto('/t/pdf-toimg');
-    const result = await uploadAndRun(page, [pdf()], /Convert/);
+    const result = await uploadAndRun(page, [pdf()], /Export images/i);
     await expect(result).toBeVisible();
     await expect(page.getByRole('button', { name: /Download/ })).toBeVisible();
   });
@@ -220,7 +239,8 @@ test.describe('pdf-toimg', () => {
 test.describe('pdf-watermark', () => {
   test('adds a watermark to a PDF', async ({ page }) => {
     await page.goto('/t/pdf-watermark');
-    const result = await uploadAndRun(page, [pdf()], /Watermark/);
+    // pdf-watermark has a text control with default "CONFIDENTIAL" (from spec defaults).
+    const result = await uploadAndRun(page, [pdf()], /Add watermark/i);
     await expect(result).toContainText('.pdf');
   });
 });
@@ -239,7 +259,7 @@ test.describe('pdf-sign', () => {
 test.describe('pdf-unlock', () => {
   test('unlocks an unencrypted PDF (no-op, keeps original)', async ({ page }) => {
     await page.goto('/t/pdf-unlock');
-    const result = await uploadAndRun(page, [pdf()], /Unlock/);
+    const result = await uploadAndRun(page, [pdf()], /Unlock PDF/);
     await expect(result).toContainText('.pdf');
   });
 });
@@ -247,30 +267,45 @@ test.describe('pdf-unlock', () => {
 // ── Video tools ───────────────────────────────────────────────────────────────
 
 test.describe('vid-compress', () => {
-  // ffmpeg.wasm can take a while on the first load (32 MB core + encoding).
-  test.setTimeout(120_000);
+  // ffmpeg.wasm-mt (multi-threaded) silently hangs in headless Chrome. Strip COOP/COEP
+  // so the page is NOT cross-origin isolated → ffmpeg falls back to the ST core which
+  // works reliably. In real browsers the service worker provides isolation; here we don't
+  // need it because single-thread is fast enough for the tiny test clip.
+  async function forceStMode(page: Page) {
+    await page.route('**', async (route) => {
+      try {
+        const resp = await route.fetch();
+        const headers = { ...resp.headers() };
+        delete headers['cross-origin-opener-policy'];
+        delete headers['cross-origin-embedder-policy'];
+        await route.fulfill({ response: resp, headers });
+      } catch {
+        await route.abort().catch(() => {});
+      }
+    });
+  }
 
   test('compresses an MP4 and returns a download', async ({ page }) => {
+    await forceStMode(page);
     await page.goto('/t/vid-compress');
     await expect(page.getByRole('heading', { name: 'Compress Video' })).toBeVisible();
 
-    const result = await uploadAndRun(page, [mp4()], /^Compress$/, 100_000);
+    const result = await uploadAndRun(page, [mp4()], /^Compress$/, 60_000);
     await expect(result).toContainText('.mp4');
     await expect(page.getByRole('button', { name: /Download/ })).toBeVisible();
   });
 
   test('progress bar shows frame count during encoding', async ({ page }) => {
+    await forceStMode(page);
     await page.goto('/t/vid-compress');
     await upload(page, [mp4()]);
-    await page.getByRole('button', { name: /^Compress$/ }).click();
+    await page.locator('.btn-row').getByRole('button', { name: /^Compress$/ }).first().click();
 
-    // Wait for the progress UI to appear.
+    // Wait for the status note to appear (shows "Downloading engine…" then frame counts).
     await expect(page.locator('.tool-status')).toBeVisible({ timeout: 15_000 });
 
-    // Eventually the status text should mention frames (or "Compressing").
-    // We don't assert the exact text since the engine download phase shows "Downloading engine…".
     await expect(page.locator('.result').or(page.locator('.tool-error'))).toBeVisible({
-      timeout: 100_000
+      timeout: 60_000
     });
   });
 });

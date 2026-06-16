@@ -1,4 +1,4 @@
-// Ghostscript runs single-threaded in this worker (no SharedArrayBuffer → no
+// Ghostscript runs single-threaded in this worker (no SharedArrayBuffer -> no
 // COOP/COEP). The module + wasm are loaded at runtime from our own /gs/ origin.
 interface RunMsg {
   gsBase: string;
@@ -22,12 +22,42 @@ const post = (msg: unknown, transfer?: Transferable[]) =>
     transfer
   );
 
+/** Fetch a URL and stream download progress as {type:'download', frac:0..1} messages. */
+async function fetchWithProgress(url: string): Promise<ArrayBuffer> {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`Failed to fetch ${url}: ${resp.status}`);
+  const total = Number(resp.headers.get('content-length') ?? 0);
+  if (!resp.body || total === 0) return resp.arrayBuffer();
+
+  const reader = resp.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.length;
+    post({ type: 'download', frac: received / total });
+  }
+
+  const out = new Uint8Array(received);
+  let offset = 0;
+  for (const c of chunks) { out.set(c, offset); offset += c.length; }
+  return out.buffer;
+}
+
 self.onmessage = async (e: MessageEvent<RunMsg>) => {
   const { gsBase, inputBytes, args } = e.data;
   try {
+    // Pre-fetch the WASM with progress so the bar reflects real download progress.
+    // gs.mjs + gs.js are tiny (<130 KB total) so they don't need progress tracking.
+    const wasmBinary = await fetchWithProgress(`${gsBase}/gs.wasm`);
+
     const mod = await import(/* @vite-ignore */ `${gsBase}/gs.mjs`);
     const init = mod.default as (opts: Record<string, unknown>) => Promise<GsModule>;
     const gs = await init({
+      wasmBinary,
       locateFile: (f: string) => `${gsBase}/${f}`,
       print: (text: string) => {
         const m = /Page\s+(\d+)/i.exec(text);
@@ -36,9 +66,8 @@ self.onmessage = async (e: MessageEvent<RunMsg>) => {
       printErr: () => {}
     });
 
-    // Engine + wasm are now downloaded and initialised. Signal this explicitly so the
-    // UI can leave the "loading" stage even if Ghostscript prints no parseable "Page N"
-    // lines for this document (the page parsing above is best-effort, not guaranteed).
+    // Engine + wasm are now initialised. Signal this explicitly so the UI can leave
+    // the "loading" stage even if Ghostscript prints no parseable "Page N" lines.
     post({ type: 'loaded' });
 
     gs.FS.writeFile('/input.pdf', new Uint8Array(inputBytes));

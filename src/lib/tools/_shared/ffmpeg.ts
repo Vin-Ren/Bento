@@ -2,7 +2,7 @@
 //
 // Cores are self-hosted under /ffmpeg/ (vendored, see scripts/vendor-ffmpeg.mjs).
 // We prefer the multi-thread core when the page is cross-origin isolated (see
-// $lib/coi) and fall back to single-thread otherwise — so the tools work on any
+// $lib/coi) and fall back to single-thread otherwise -so the tools work on any
 // host, just slower without isolation.
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
@@ -87,7 +87,7 @@ export interface RunOpts {
   inName: string;
   /** Output filename ffmpeg writes, e.g. "out.mp4". */
   outName: string;
-  /** ffmpeg CLI args (excluding the leading "-i in" / output name — built here). */
+  /** ffmpeg CLI args (excluding the leading "-i in" / output name -built here). */
   args: (inName: string, outName: string) => string[];
   /** Optional total input duration (seconds) so progress can be a real fraction. */
   onProgress?: ProgressFn;
@@ -97,6 +97,11 @@ export interface RunOpts {
  * Transcode `file` with one ffmpeg invocation and return the output bytes.
  * Cleans up the in-memory FS afterwards so repeated runs don't leak.
  */
+// How long to wait for ff.exec() before giving up. The MT pthread core can hang
+// silently when spawned threads crash; this cap ensures the user sees an error
+// rather than an infinite spinner. 10 min is generous even for large files.
+const EXEC_TIMEOUT_MS = 10 * 60 * 1000;
+
 export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> {
   const ff = await getFFmpeg();
   const { inName, outName, args, onProgress } = opts;
@@ -155,7 +160,13 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
 
   try {
     await ff.writeFile(inName, await fetchFile(file));
-    await ff.exec(args(inName, outName));
+    const execTimeout = new Promise<never>((_, reject) =>
+      setTimeout(
+        () => reject(new Error('Video encoding timed out. Try a shorter clip or smaller file.')),
+        EXEC_TIMEOUT_MS
+      )
+    );
+    await Promise.race([ff.exec(args(inName, outName)), execTimeout]);
     const data = await ff.readFile(outName);
     return data as Uint8Array;
   } finally {

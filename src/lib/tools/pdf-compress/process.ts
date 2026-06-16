@@ -4,8 +4,9 @@ import { bytesToBlob } from '../_shared/blob';
 import { PDFDocument } from 'pdf-lib';
 import GsWorker from './gs.worker?worker';
 
-// The engine download (~16 MB, first run) has no progress callback, so it gets the
-// first slice of the bar via a time estimate; per-page compression fills the rest.
+// The engine download (~16 MB, first run) gets the first slice of the bar.
+// The worker now streams real download progress; NOMINAL_LOAD_MS is a fallback
+// for when content-length is absent (e.g., cached/compressed responses).
 const LOAD_W = 0.2;
 const NOMINAL_LOAD_MS = 8000;
 
@@ -54,21 +55,25 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     const doc = await PDFDocument.load(input, { updateMetadata: false });
     totalPages = doc.getPageCount();
   } catch {
-    /* unknown total — fall back to indeterminate per-page progress */
+    /* unknown total - fall back to indeterminate per-page progress */
   }
 
   console.log('[bento:pdf-compress] Loading Ghostscript', { level, dpi, totalPages });
-  onProgress?.(0, 'Loading ghostscript (first run ~16 MB)…');
+  onProgress?.(0, 'Downloading Ghostscript (~16 MB)...');
 
   return new Promise((resolve, reject) => {
     const worker = new GsWorker();
 
-    // Ghostscript's wasm loads inside the worker with no download progress, so ramp the
-    // load slice by elapsed time until the first page report arrives.
+    // Whether we've received at least one real download progress event from the worker.
+    // If content-length is absent (cached/compressed response), fall back to timed creep.
+    let hasDownloadProgress = false;
+
+    // Fallback timed creep for when real download progress is unavailable.
     const loadStart = Date.now();
     let loadTimer: ReturnType<typeof setInterval> | undefined = setInterval(() => {
+      if (hasDownloadProgress) return; // real progress takes over
       const f = Math.min(LOAD_W * 0.97, ((Date.now() - loadStart) / NOMINAL_LOAD_MS) * LOAD_W);
-      onProgress?.(f, 'Loading ghostscript (first run ~16 MB)…');
+      onProgress?.(f, 'Downloading Ghostscript (~16 MB)...');
     }, 200);
     const stopLoadTimer = () => {
       if (loadTimer) { clearInterval(loadTimer); loadTimer = undefined; }
@@ -77,8 +82,8 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     // Compression-phase fallback timer: advances the bar through the compression
     // range at a nominal pace so it never appears stuck when GS page events are
     // absent or sparse. Page events override this with accurate fractions via the
-    // estimator's never-go-backward guarantee — the timer is just a floor.
-    // Nominal: 1.5 s/page (minimum 6 s), capped at 90 % so we never hit 100 % early.
+    // estimator's never-go-backward guarantee - the timer is just a floor.
+    // Nominal: 1.5 s/page (minimum 6 s), capped at 90% so we never hit 100% early.
     let compressTimer: ReturnType<typeof setInterval> | undefined;
     let compressStart = 0;
     const NOMINAL_COMPRESS_MS = Math.max(6000, totalPages * 1500);
@@ -107,12 +112,17 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
 
     worker.onmessage = (e: MessageEvent) => {
       const msg = e.data;
-      if (msg.type === 'loaded') {
+      if (msg.type === 'download') {
+        // Real WASM download progress from the worker's ReadableStream fetch.
+        hasDownloadProgress = true;
+        const frac = (msg.frac as number) * LOAD_W;
+        onProgress?.(frac, 'Downloading Ghostscript (~16 MB)...');
+      } else if (msg.type === 'loaded') {
         // Anchor at LOAD_W (stops creep from overshooting) then start the
         // compression fallback timer so the bar keeps moving even when GS
         // doesn't emit parseable "Page N" lines.
         stopLoadTimer();
-        onProgress?.(LOAD_W, 'Compressing…');
+        onProgress?.(LOAD_W, 'Compressing...');
         startCompressTimer();
       } else if (msg.type === 'page') {
         stopLoadTimer();
@@ -120,9 +130,9 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
         console.log(`[bento:pdf-compress] Compressing page ${p}${totalPages ? `/${totalPages}` : ''}`);
         if (totalPages > 0) {
           const frac = LOAD_W + Math.min(1, p / totalPages) * (1 - LOAD_W);
-          onProgress?.(frac, `Compressing page ${p} of ${totalPages}…`);
+          onProgress?.(frac, `Compressing page ${p} of ${totalPages}...`);
         } else {
-          onProgress?.(-1, `Compressing page ${p}…`);
+          onProgress?.(-1, `Compressing page ${p}...`);
         }
       } else if (msg.type === 'done') {
         cleanup();
