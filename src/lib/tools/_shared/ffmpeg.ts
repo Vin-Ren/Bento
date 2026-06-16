@@ -13,9 +13,15 @@ let instance: FFmpeg | null = null;
 let loading: Promise<FFmpeg> | null = null;
 
 /** True when the multi-thread core can run (SharedArrayBuffer available). */
-export const ffmpegMultithread = (): boolean =>
-  typeof globalThis !== 'undefined' &&
-  !!(globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated;
+export const ffmpegMultithread = (): boolean => {
+  if (typeof globalThis === 'undefined') return false;
+  if (!(globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated) return false;
+  // MT wasm pthread crashes on mobile browsers with "null function or function
+  // signature mismatch" (wasm indirect-call ABI mismatch in their engines).
+  // Always use the ST core on mobile; it's slower but reliable.
+  if (typeof navigator !== 'undefined' && /Mobi|Android/i.test(navigator.userAgent)) return false;
+  return true;
+};
 
 // ff.load() spawns a Web Worker but registers no worker.onerror, so anything that
 // blocks the worker script (e.g. a missing COEP/CORP header under cross-origin
@@ -187,7 +193,19 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
         EXEC_TIMEOUT_MS
       )
     );
-    const exitCode = await Promise.race([ff.exec(args(inName, outName)), execTimeout, stallPromise]);
+    let exitCode: number;
+    try {
+      exitCode = await Promise.race([ff.exec(args(inName, outName)), execTimeout, stallPromise]);
+    } catch (e) {
+      // Worker crashed (null rejection from @ffmpeg/ffmpeg, or stall/timeout Error).
+      // Discard the dead instance so the next run reloads a fresh one.
+      instance = null;
+      loading = null;
+      const tail = logLines.slice(-5).join('\n');
+      if (e instanceof Error) throw new Error(`${e.message}\n${tail}`);
+      console.error('[bento:ffmpeg] worker crashed:', e);
+      throw new Error(`FFmpeg worker crashed.\n${tail}`);
+    }
     if (exitCode !== 0) {
       const tail = logLines.slice(-8).join('\n');
       console.error('[bento:ffmpeg] exec failed (exit', exitCode, ')\n' + tail);
