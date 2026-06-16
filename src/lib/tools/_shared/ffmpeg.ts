@@ -223,9 +223,9 @@ export async function runFFmpeg(file: Blob, opts: RunOpts, _retried = false): Pr
         opts.onProgress?.(-1, 'Retrying with compatible engine...');
         return runFFmpeg(file, opts, true);
       }
-      if (e instanceof Error) throw new Error(`${e.message}\n${tail}`);
+      if (e instanceof Error) throw new Error(`${e.message}\n${tail}`, { cause: e });
       console.error('[bento:ffmpeg] worker crashed:', e);
-      throw new Error(`FFmpeg worker crashed.\n${tail}`);
+      throw new Error(`FFmpeg worker crashed.\n${tail}`, { cause: e });
     }
     if (exitCode !== 0) {
       const tail = logLines.slice(-8).join('\n');

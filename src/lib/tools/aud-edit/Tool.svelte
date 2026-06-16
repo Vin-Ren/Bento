@@ -398,7 +398,6 @@
 
     <!-- Hidden audio element for playback -->
     {#if audioUrl}
-      <!-- svelte-ignore a11y_media_has_caption -->
       <audio
         bind:this={audioEl}
         src={audioUrl}
@@ -592,7 +591,6 @@
     {#if result && resultUrl}
       <div class="res-section">
         <div class="res-label mono">result</div>
-        <!-- svelte-ignore a11y_media_has_caption -->
         <audio class="res-audio" src={resultUrl} controls preload="metadata"></audio>
       </div>
       <ResultStrip name={result.name} meta={result.meta} cat={result.cat} blob={result.blob} />

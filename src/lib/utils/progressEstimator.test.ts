@@ -45,7 +45,8 @@ describe('ProgressEstimator', () => {
     est.setRaw(0.9);
     const high = est.tick((t += 500)).progress;
     est.setRaw(0.05); // new stage starts low
-    const after = est.tick((t += 100)).progress;
+    t += 100;
+    const after = est.tick(t).progress;
     expect(after).toBeGreaterThanOrEqual(high);
   });
 

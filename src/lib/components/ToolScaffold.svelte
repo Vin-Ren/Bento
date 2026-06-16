@@ -70,7 +70,7 @@
 
   // Keep the log scrolled to the newest line as it grows.
   $effect(() => {
-    log.length;
+    void log.length;
     if (logEl) logEl.scrollTop = logEl.scrollHeight;
   });
 

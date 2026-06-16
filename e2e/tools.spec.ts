@@ -16,7 +16,7 @@
  * Fast canvas tools (img-resize, img-rotate, etc.) get the default 30 s.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { makePng, makePdf, makeVideo, makeWav, makeRectPng } from './fixtures';
+import { makePng, makePdf, makeVideo, makeRectPng } from './fixtures';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
