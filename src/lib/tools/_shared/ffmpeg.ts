@@ -25,7 +25,9 @@ let forceST = false;
 // logic) so a stale "broken" verdict from an older build is discarded and MT is
 // re-evaluated on this device instead of pinning it to the slow ST core forever.
 const MT_BROKEN_KEY = 'bento:ffmpeg-mt-broken';
-const MT_BROKEN_VERSION = '2';
+// Injected at build time from @ffmpeg/core-mt's package version (vite.config.ts
+// define). A core upgrade auto-bumps this, clearing stale "broken" verdicts.
+const MT_BROKEN_VERSION = __FFMPEG_MT_VERSION__;
 
 function mtKnownBroken(): boolean {
   try {
