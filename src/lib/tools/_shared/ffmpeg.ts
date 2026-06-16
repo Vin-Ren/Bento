@@ -14,20 +14,38 @@ let loading: Promise<FFmpeg> | null = null;
 // Set after an MT exec crash so the next getFFmpeg() loads ST instead.
 let forceST = false;
 
+// Some mobile browser engines crash the MT wasm pthread core with "null function
+// or function signature mismatch" (wasm indirect-call ABI mismatch). We can't
+// detect this ahead of time, so instead we *attempt* MT, let the runFFmpeg crash
+// handler fall back to ST, and persist a flag here so this device skips MT on
+// every future run/session - it only ever pays the crash-and-retry cost once.
+const MT_BROKEN_KEY = 'bento:ffmpeg-mt-broken';
+
+function mtKnownBroken(): boolean {
+  try {
+    return localStorage.getItem(MT_BROKEN_KEY) === '1';
+  } catch {
+    return false; // storage blocked (private mode) - just try MT each session.
+  }
+}
+
+/** Remember that the MT core failed on this device so we stop attempting it. */
+export function markMtBroken(): void {
+  forceST = true;
+  try {
+    localStorage.setItem(MT_BROKEN_KEY, '1');
+  } catch {
+    /* storage blocked - in-memory forceST still skips MT this session. */
+  }
+}
+
 /** True when the multi-thread core can run (SharedArrayBuffer available). */
 export const ffmpegMultithread = (): boolean => {
   if (forceST) return false;
   if (typeof globalThis === 'undefined') return false;
   if (!(globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated) return false;
-  // MT wasm pthread crashes on mobile browsers with "null function or function
-  // signature mismatch" (wasm indirect-call ABI mismatch in their engines).
-  // Always use the ST core on mobile; it's slower but reliable.
-  // maxTouchPoints > 1 catches iPads that spoof a Mac user-agent (iPadOS 13+).
-  if (
-    typeof navigator !== 'undefined' &&
-    (/Mobi|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1)
-  )
-    return false;
+  // Devices where MT previously crashed stay on the reliable ST core.
+  if (mtKnownBroken()) return false;
   return true;
 };
 
@@ -40,6 +58,11 @@ const LOAD_TIMEOUT_MS = 45_000;
 async function create(onLoadProgress?: (frac: number) => void): Promise<FFmpeg> {
   const mt = ffmpegMultithread();
   const dir = mt ? 'mt' : 'st';
+  console.log(
+    `[bento:ffmpeg] loading ${dir} core`,
+    `(isolated=${(globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated},`,
+    `cores=${typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : '?'})`
+  );
   const base = new URL(`${import.meta.env.BASE_URL}ffmpeg/${dir}`, location.origin).href;
 
   const ff = new FFmpeg();
@@ -216,10 +239,15 @@ export async function runFFmpeg(file: Blob, opts: RunOpts, _retried = false): Pr
       const tail = logLines.slice(-5).join('\n');
       const stalled = e instanceof Error && e.message.startsWith('Video encoding stalled');
       const crashed = !(e instanceof Error); // null rejection = wasm worker crash
-      // Auto-retry once with the ST core - it's slower but avoids MT wasm ABI issues.
+      // Auto-retry once with the ST core - it's slower but avoids MT wasm ABI
+      // issues. A genuine worker crash means the MT core is incompatible with
+      // this engine (notably some mobile browsers), so persist it and skip MT
+      // from now on. A stall is usually transient (OOM on a big file), so only
+      // force ST for this session without pinning the device permanently.
       if (!_retried && (crashed || stalled)) {
         console.warn('[bento:ffmpeg] exec failed, retrying with ST core:', e, '\n' + tail);
-        forceST = true;
+        if (crashed) markMtBroken();
+        else forceST = true;
         opts.onProgress?.(-1, 'Retrying with compatible engine...');
         return runFFmpeg(file, opts, true);
       }
