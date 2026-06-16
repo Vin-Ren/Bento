@@ -89,10 +89,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     worker.onmessage = (e: MessageEvent) => {
       const msg = e.data;
       if (msg.type === 'loaded') {
-        // Engine ready: leave the load stage now, regardless of page reporting. Hand off
-        // to indeterminate "Compressing…" — per-page messages (if any) refine it below.
+        // Engine ready: anchor to exactly LOAD_W so the estimator stops creeping.
+        // Passing -1 here would let the indeterminate creep run past the per-page
+        // fractions (e.g. page 4/22 ≈ 35%) and the bar would get stuck high.
         stopLoadTimer();
-        onProgress?.(-1, 'Compressing…');
+        onProgress?.(LOAD_W, 'Compressing…');
       } else if (msg.type === 'page') {
         stopLoadTimer();
         const p = msg.page as number;
