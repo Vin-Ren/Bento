@@ -19,7 +19,9 @@ export const ffmpegMultithread = (): boolean => {
   // MT wasm pthread crashes on mobile browsers with "null function or function
   // signature mismatch" (wasm indirect-call ABI mismatch in their engines).
   // Always use the ST core on mobile; it's slower but reliable.
-  if (typeof navigator !== 'undefined' && /Mobi|Android/i.test(navigator.userAgent)) return false;
+  // maxTouchPoints > 1 catches iPads that spoof a Mac user-agent (iPadOS 13+).
+  if (typeof navigator !== 'undefined' &&
+      (/Mobi|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1)) return false;
   return true;
 };
 
