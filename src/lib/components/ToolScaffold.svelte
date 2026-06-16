@@ -14,6 +14,7 @@
   import { bench } from '$lib/bench/store.svelte';
   import { formatSize } from '$lib/utils/formatSize';
   import { ProgressEstimator, formatEta } from '$lib/utils/progressEstimator';
+  import { stagePrefix } from '$lib/utils/videoProgress';
 
   let { spec, process, initialFile = null }: ToolUIProps = $props();
 
@@ -32,6 +33,7 @@
   let committed = $state(false); // current result already filed to the bench?
   let logEl = $state<HTMLDivElement | undefined>(); // log scroll container
   let runSeq = 0; // run token: ignore completions superseded by a newer run
+  let lastLoggedStage = ''; // tracks the last stage prefix we wrote to the log
 
   // Smooths the raw (sometimes gappy) fraction into a moving bar + stable ETA, and
   // creeps when a stage reports no number. Driven by a rAF loop while busy.
@@ -158,7 +160,7 @@
     startProgressLoop();
     // Reset the log per run; only heavy (non-live) tools accumulate one — live tools
     // re-run on every keystroke and have nothing worth logging.
-    if (!spec.live) log = [];
+    if (!spec.live) { log = []; lastLoggedStage = ''; }
     try {
       const r = await process(
         { file, files },
@@ -169,11 +171,18 @@
             // Feed the raw fraction to the estimator (the rAF loop renders it); -1 lets
             // it creep so the bar never sits dead.
             estimator.setRaw(f);
-            // Log each NEW stage note (not every tick) so the log narrates stages
-            // while the bar/percentage carries the fine-grained progress.
+            // Update status for every note so the UI shows live frame counts.
+            // Only write to the log when the stage NAME changes (not every frame
+            // update like "Compressing… frame 5 / 100") so the log stays concise.
             if (note && note !== status) {
-              if (!spec.live) logLine(note);
               status = note;
+              if (!spec.live) {
+                const stage = stagePrefix(note);
+                if (stage !== lastLoggedStage) {
+                  logLine(note);
+                  lastLoggedStage = stage;
+                }
+              }
             }
           }
         }

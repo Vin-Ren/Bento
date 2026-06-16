@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { formatSize, pct } from '../src/lib/utils/formatSize';
 import { catFromName, parseSize } from '../src/lib/bench/media';
 import { parseRanges } from '../src/lib/tools/_shared/ranges';
+import { parseTc, frameNote, stagePrefix } from '../src/lib/utils/videoProgress';
 
 describe('formatSize', () => {
   it('formats bytes / KB / MB', () => {
@@ -50,5 +51,49 @@ describe('parseRanges', () => {
   it('rejects garbage', () => {
     expect(() => parseRanges('abc', 10)).toThrow();
     expect(() => parseRanges('', 10)).toThrow();
+  });
+});
+
+describe('parseTc', () => {
+  it('parses HH:MM:SS.ss to seconds', () => {
+    expect(parseTc('00:00:01.00')).toBeCloseTo(1.0);
+    expect(parseTc('00:01:30.50')).toBeCloseTo(90.5);
+    expect(parseTc('01:00:00.00')).toBeCloseTo(3600.0);
+    expect(parseTc('00:00:20.25')).toBeCloseTo(20.25);
+  });
+  it('handles comma as decimal separator', () => {
+    expect(parseTc('00:00:10,50')).toBeCloseTo(10.5);
+  });
+  it('returns null for unrecognised strings', () => {
+    expect(parseTc('not-a-timecode')).toBeNull();
+    expect(parseTc('')).toBeNull();
+    expect(parseTc('1:30')).toBeNull();
+  });
+});
+
+describe('frameNote', () => {
+  it('shows frame N / total when total is known', () => {
+    expect(frameNote(42, 1000)).toBe('Compressing… frame 42 / 1000');
+  });
+  it('shows frame N only when total is null', () => {
+    expect(frameNote(42, null)).toBe('Compressing… frame 42');
+  });
+  it('handles frame 0 and large counts', () => {
+    expect(frameNote(0, 0)).toBe('Compressing… frame 0 / 0');
+    expect(frameNote(99999, 100000)).toBe('Compressing… frame 99999 / 100000');
+  });
+});
+
+describe('stagePrefix', () => {
+  it('extracts the stage name before ellipsis', () => {
+    expect(stagePrefix('Compressing… frame 5 / 100')).toBe('Compressing');
+    expect(stagePrefix('Downloading engine…')).toBe('Downloading engine');
+  });
+  it('extracts before dash separators', () => {
+    expect(stagePrefix('Processing - step 2')).toBe('Processing');
+    expect(stagePrefix('Encoding – pass 1')).toBe('Encoding');
+  });
+  it('returns full string when no separator', () => {
+    expect(stagePrefix('Done')).toBe('Done');
   });
 });

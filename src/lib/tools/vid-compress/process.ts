@@ -28,7 +28,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   const data = await runFFmpeg(file, {
     inName,
     outName,
-    onProgress: (f) => onProgress?.(LOAD_W + f * (1 - LOAD_W), 'Compressing…'),
+    onProgress: (f, note) => onProgress?.(LOAD_W + f * (1 - LOAD_W), note ?? 'Compressing…'),
     args: (i, o) => {
       const a = ['-i', i, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf)];
       // Cap height without upscaling; keep width even (libx264 needs even dims).

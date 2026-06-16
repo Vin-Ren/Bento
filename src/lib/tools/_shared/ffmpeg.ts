@@ -7,6 +7,7 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
 import type { ProgressFn } from '../types';
+import { parseTc, frameNote } from '$lib/utils/videoProgress';
 
 let instance: FFmpeg | null = null;
 let loading: Promise<FFmpeg> | null = null;
@@ -100,11 +101,57 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
   const ff = await getFFmpeg();
   const { inName, outName, args, onProgress } = opts;
 
+  // Use the smoother time-based fraction from ffmpeg progress events (0..1).
   const onProg = ({ progress }: { progress: number }) => {
-    // ffmpeg reports 0..1 (occasionally drifting past 1 near the end).
     onProgress?.(Math.max(0, Math.min(1, progress)));
   };
   if (onProgress) ff.on('progress', onProg);
+
+  // Parse ffmpeg stderr log to extract frame counts and time-based progress.
+  // This drives the "frame N / total" note and provides a reliable fraction
+  // for formats where the progress event's value stays at 0 (unknown duration).
+  let totalDuration: number | null = null;
+  let videoFps: number | null = null;
+  let totalFrames: number | null = null;
+  let lastNote = '';
+
+  const onLog = ({ message }: { type: string; message: string }) => {
+    if (!onProgress) return;
+
+    // Parse input container duration: "  Duration: 00:01:30.45, ..."
+    if (!totalDuration) {
+      const dm = message.match(/Duration:\s*([\d]+:[\d]{2}:[\d]{2}[.,][\d]+)/);
+      if (dm) totalDuration = parseTc(dm[1]);
+    }
+
+    // Parse video stream fps: "    Stream #0:0...: Video: ..., 25 fps, ..."
+    if (!videoFps && message.includes('Video:')) {
+      const fm = message.match(/([\d]+(?:\.[\d]+)?)\s*fps/);
+      if (fm) {
+        videoFps = parseFloat(fm[1]);
+        if (totalDuration) totalFrames = Math.round(totalDuration * videoFps);
+      }
+    }
+
+    // Parse encode progress line: "frame= 500 fps= 25 q=28.0 ... time=00:00:20.00 ..."
+    const frameM = message.match(/^frame=\s*([\d]+)/);
+    if (frameM) {
+      const currentFrame = parseInt(frameM[1]);
+      // Time-based fraction is more reliable than the progress event for some formats.
+      let frac = -1;
+      const timeM = message.match(/time=([\d]+:[\d]{2}:[\d]{2}[.,][\d]+)/);
+      if (timeM && totalDuration) {
+        const t = parseTc(timeM[1]);
+        if (t !== null) frac = Math.min(1, t / totalDuration);
+      }
+      const note = frameNote(currentFrame, totalFrames);
+      if (note !== lastNote) {
+        lastNote = note;
+        onProgress(frac, note);
+      }
+    }
+  };
+  if (onProgress) ff.on('log', onLog);
 
   try {
     await ff.writeFile(inName, await fetchFile(file));
@@ -112,7 +159,10 @@ export async function runFFmpeg(file: Blob, opts: RunOpts): Promise<Uint8Array> 
     const data = await ff.readFile(outName);
     return data as Uint8Array;
   } finally {
-    if (onProgress) ff.off('progress', onProg);
+    if (onProgress) {
+      ff.off('progress', onProg);
+      ff.off('log', onLog);
+    }
     // Best-effort cleanup; ignore "file not found" if exec failed early.
     await ff.deleteFile(inName).catch(() => {});
     await ff.deleteFile(outName).catch(() => {});
