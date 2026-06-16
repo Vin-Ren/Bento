@@ -2066,6 +2066,14 @@ body {
    identity contract and is ported verbatim. Keep additions here.
    ============================================================ */
 
+.tb-foot-reset {
+  opacity: 0.45;
+}
+.tb-foot-reset:hover {
+  color: var(--err, #c0392b);
+  opacity: 1;
+}
+
 /* a11y: screen-reader-only live region (processing status announcements) */
 .sr-only {
   position: absolute;
@@ -2116,6 +2124,12 @@ body {
 }
 .tool-error-retry {
   margin-top: 12px;
+}
+.tool-error-hint {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
 }
 
 /* processing progress bar (real tools report progress) */

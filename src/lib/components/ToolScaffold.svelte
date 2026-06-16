@@ -394,6 +394,10 @@
         <div class="tool-error-retry">
           <button class="btn" onclick={run}>Try again</button>
         </div>
+        <div class="tool-error-hint">
+          Still broken? Try the <strong>reset</strong> button at the bottom of the page to clear cached
+          state, then reload.
+        </div>
       </div>
     {/if}
 

@@ -33,6 +33,43 @@
     bootstrapCOI();
   });
 
+  async function resetState() {
+    if (
+      !confirm(
+        'Use this when something is broken - it clears all cached data and reloads the page. ' +
+          'Your current bench items will be lost.\n\n' +
+          'If the problem persists after the reload, please file a report via the feedback link.'
+      )
+    )
+      return;
+    try {
+      localStorage.clear();
+    } catch {
+      /* blocked */
+    }
+    try {
+      sessionStorage.clear();
+    } catch {
+      /* blocked */
+    }
+    // Clear all cookies for this origin.
+    for (const c of document.cookie.split(';')) {
+      const key = c.split('=')[0].trim();
+      document.cookie = `${key}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
+    }
+    // Wipe all Cache API entries (service worker caches, ffmpeg.wasm, etc).
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    // Unregister the service worker so the next load fetches fresh.
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+    window.location.reload();
+  }
+
   const path = $derived($page.url.pathname);
   const atFeedback = $derived(path.endsWith('/feedback'));
   const inWork = $derived(path.includes('/t/') || atFeedback);
@@ -69,9 +106,10 @@
       <span class="tb-foot-note mono">
         Everything runs in your browser - nothing is uploaded.
       </span>
-      <span class="tb-foot-links" style="display:flex;gap:16px">
+      <span class="tb-foot-links" style="display:flex;gap:16px;align-items:baseline">
         <a class="tb-foot-link" href={PORTFOLIO_URL} target="_blank" rel="noopener">portfolio ↗</a>
         <a class="tb-foot-link" href={REPO_URL} target="_blank" rel="noopener">source ↗</a>
+        <button class="tb-foot-link tb-foot-reset" type="button" onclick={resetState}>reset</button>
       </span>
     </footer>
   </div>
