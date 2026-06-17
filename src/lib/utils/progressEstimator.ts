@@ -30,10 +30,11 @@ export class ProgressEstimator {
   private etaEMA: number | null = null;
   private detTime = 0; // seconds spent with a real (determinate) fraction
   private done = false;
+  private etaEverShown = false; // once true, keep showing a label instead of vanishing
 
   /** Hold back the ETA until we've watched real progress for this long (s) — early
    *  estimates from one or two samples are wildly noisy. */
-  private readonly etaWarmup = 1.2;
+  private readonly etaWarmup = 2.0;
 
   /** How high the indeterminate creep is allowed to climb before stalling. */
   private readonly creepCap = 0.92;
@@ -50,6 +51,7 @@ export class ProgressEstimator {
     this.etaEMA = null;
     this.detTime = 0;
     this.done = false;
+    this.etaEverShown = false;
   }
 
   /** Report the latest raw fraction from the tool (-1 = indeterminate). */
@@ -82,7 +84,8 @@ export class ProgressEstimator {
 
     if (dt > 0) {
       const inst = (this.display - this.lastDisplay) / dt;
-      this.rateEMA = this.rateEMA == null ? inst : this.rateEMA * 0.8 + inst * 0.2;
+      // alpha=0.12 gives ~5.5-tick half-life at 60 fps (~90 ms); was 0.2 (~50 ms) which was too jittery.
+      this.rateEMA = this.rateEMA == null ? inst : this.rateEMA * 0.88 + inst * 0.12;
       this.lastDisplay = this.display;
       if (this.rawFrac >= 0) this.detTime += dt;
     }
@@ -96,15 +99,20 @@ export class ProgressEstimator {
       this.display < 0.999
     ) {
       const raw = Math.min((1 - this.display) / this.rateEMA, 60 * 60);
-      // Asymmetric smoothing: let the estimate fall freely but rise slowly, so the
-      // displayed time reads as a steady countdown instead of bouncing around.
+      // Asymmetric smoothing: fall slowly (0.15), rise even more slowly (0.05).
+      // Old values (0.3 / 0.08) caused visible jumps; these keep a steadier countdown.
       if (this.etaEMA == null) {
         this.etaEMA = raw;
       } else {
-        const a = raw < this.etaEMA ? 0.3 : 0.08;
+        const a = raw < this.etaEMA ? 0.15 : 0.05;
         this.etaEMA = this.etaEMA * (1 - a) + raw * a;
       }
       eta = this.etaEMA;
+      this.etaEverShown = true;
+    } else if (this.etaEverShown && !this.done && this.rawFrac >= 0 && this.display > 0.5) {
+      // ETA was shown but can't be computed now (rate too low, high progress, etc.).
+      // Return a sub-1.5s sentinel so formatEta renders "almost done" instead of vanishing.
+      eta = 0.5;
     }
 
     return { progress: this.display, eta };

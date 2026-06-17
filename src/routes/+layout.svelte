@@ -16,9 +16,12 @@
   import { bootstrapCOI } from '$lib/coi';
   import Header from '$lib/components/Header.svelte';
   import BenchDrawer from '$lib/components/BenchDrawer.svelte';
+  import ResetDialog from '$lib/components/ResetDialog.svelte';
   import { bench } from '$lib/bench/store.svelte';
 
   let { children } = $props();
+
+  let resetOpen = $state(false);
 
   // Production only: register the PWA service worker (SvelteKit auto-registration is
   // off — see svelte.config.js). It injects COOP/COEP so the static host becomes
@@ -34,14 +37,6 @@
   });
 
   async function resetState() {
-    if (
-      !confirm(
-        'Use this when something is broken - it clears all cached data and reloads the page. ' +
-          'Your current bench items will be lost.\n\n' +
-          'If the problem persists after the reload, please file a report via the feedback link.'
-      )
-    )
-      return;
     try {
       localStorage.clear();
     } catch {
@@ -109,10 +104,12 @@
       <span class="tb-foot-links" style="display:flex;gap:16px;align-items:baseline">
         <a class="tb-foot-link" href={PORTFOLIO_URL} target="_blank" rel="noopener">portfolio ↗</a>
         <a class="tb-foot-link" href={REPO_URL} target="_blank" rel="noopener">source ↗</a>
-        <button class="tb-foot-link tb-foot-reset" type="button" onclick={resetState}>reset</button>
+        <button class="tb-foot-link tb-foot-reset" type="button" onclick={() => (resetOpen = true)}>reset</button>
       </span>
     </footer>
   </div>
 
   <BenchDrawer />
 </div>
+
+<ResetDialog bind:open={resetOpen} onConfirm={resetState} />

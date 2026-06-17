@@ -13,7 +13,7 @@ const FORMATS: Record<string, { ext: string; mime: string; codec: string[] }> = 
 };
 
 /** Parse "mm:ss", "h:mm:ss", or plain seconds → seconds. Blank/invalid = null. */
-function parseTime(value: unknown): number | null {
+export function parseTime(value: unknown): number | null {
   const str = String(value ?? '').trim();
   if (!str) return null;
   const parts = str.split(':').map((p) => parseFloat(p));

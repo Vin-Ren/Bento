@@ -19,9 +19,8 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 
 ## Next up (good value, moderate risk)
 
-- **Reorder / delete PDF pages** — pdf-lib + `pdfThumb.ts` for a drag-to-reorder
-  thumbnail grid. High value, but needs a **bespoke Tool.svelte** (the shared
-  ToolScaffold is control-based, not a canvas grid). Value: high · Risk: med-high.
+- **Extract audio from video** - `vid` to `aud` via ffmpeg `-vn`. Low risk now the `aud`
+  category and ffmpeg engine exist. Value: medium · Risk: low.
 - **Paste-anywhere intake** — Ctrl+V an image/PDF on the launcher routes to the right
   tool by MIME. Touches launcher routing. Value: medium · Risk: medium.
 
@@ -35,8 +34,6 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 
 - Shipped GIF Maker + Audio Editor (the `aud` category). SPLICE stays the full editor;
   Bento's audio tool is a single-clip trim/gain/fade/convert, not a timeline.
-- **Extract audio from video** — natural next: `vid` → `aud` via ffmpeg `-vn`. Low risk now
-  the `aud` category and ffmpeg engine exist. Value: medium · Risk: low.
 
 ## Platform (lower priority)
 
@@ -44,6 +41,9 @@ table. Each "tool" entry is a self-contained `src/lib/tools/<id>/` folder (see R
 - **QR reader** — image → decoded text via `jsQR`. Value: low-medium · Risk: low-medium.
 
 ## Reconsidered / dropped
+
+- **Reorder / delete PDF pages** - needs a bespoke Tool.svelte (drag-to-reorder thumbnail
+  grid); ToolScaffold is control-based, not a canvas grid. Not worth the complexity.
 
 - **PDF to Word (.docx)** — real client-side `.docx` reconstruction is a tar pit and
   every WASM option looks bad. Replaced in spirit by **Extract Text** (shipped) /

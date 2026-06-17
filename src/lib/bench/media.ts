@@ -1,6 +1,15 @@
 // Media inference + size parsing (ported from the prototype's bench.jsx).
 import type { Cat } from '$lib/tools/types';
 
+/** Infer a chainable media category from a MIME type (e.g. from clipboard). */
+export function catFromMime(mime: string): Cat | null {
+  if (mime === 'application/pdf') return 'pdf';
+  if (mime.startsWith('image/')) return 'img';
+  if (mime.startsWith('video/')) return 'vid';
+  if (mime.startsWith('audio/')) return 'aud';
+  return null;
+}
+
 /** Infer a chainable media category from a filename. null = not re-feedable. */
 export function catFromName(name: string): Cat | null {
   const ext = (String(name).split('.').pop() || '').toLowerCase();

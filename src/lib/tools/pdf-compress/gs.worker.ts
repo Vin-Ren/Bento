@@ -65,6 +65,10 @@ self.onmessage = async (e: MessageEvent<RunMsg>) => {
       print: (text: string) => {
         const m = /Page\s+(\d+)/i.exec(text);
         if (m) post({ type: 'page', page: parseInt(m[1], 10) });
+        // GS emits "Processing pages 1 through N." before the first Page event —
+        // capture it so the UI can update totalPages if pdf-lib parsing failed.
+        const t = /Processing pages \d+ through (\d+)/i.exec(text);
+        if (t) post({ type: 'pages_total', total: parseInt(t[1], 10) });
       },
       printErr: () => {}
     });

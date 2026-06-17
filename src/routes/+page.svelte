@@ -1,8 +1,10 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { base } from '$app/paths';
-  import { SPECS, CATS } from '$lib/tools';
+  import { SPECS, CATS, chainTargets } from '$lib/tools';
   import type { Cat, ToolSpec } from '$lib/tools/types';
+  import { bench } from '$lib/bench/store.svelte';
+  import { catFromMime } from '$lib/bench/media';
   import HeroCell from '$lib/components/launcher/HeroCell.svelte';
   import FlagshipCell from '$lib/components/launcher/FlagshipCell.svelte';
   import ToolCell from '$lib/components/launcher/ToolCell.svelte';
@@ -53,6 +55,25 @@
     });
   }
 
+  async function onPaste(e: ClipboardEvent) {
+    if (document.activeElement === searchEl) return;
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.kind !== 'file') continue;
+      const cat = catFromMime(item.type);
+      if (!cat) continue;
+      const file = item.getAsFile();
+      if (!file) continue;
+      const targets = chainTargets(cat);
+      if (targets.length === 0) continue;
+      e.preventDefault();
+      bench.pending = { toolId: targets[0].id, file };
+      await goto(`${base}/t/${targets[0].id}`);
+      return;
+    }
+  }
+
   function onKeydown(e: KeyboardEvent) {
     const n = results.length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
@@ -92,7 +113,7 @@
   <title>Bento - file tools that run in your browser</title>
 </svelte:head>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onpaste={onPaste} />
 
 <!-- Featured / flagship section (always includes the search bar) -->
 <div class="bento">

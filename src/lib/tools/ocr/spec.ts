@@ -5,7 +5,7 @@ export const spec: ToolSpec = {
   id: 'ocr',
   cat: 'pdf',
   name: 'OCR Scan',
-  desc: 'Read text off a scanned image or PDF in 12 languages - runs locally.',
+  desc: 'Read text off a scanned image or PDF in 13 languages - runs locally.',
   // Accepts both a raster image and a scanned PDF (rendered to pages internally).
   accepts: ['img', 'pdf'],
   produces: null,
@@ -31,7 +31,8 @@ export const spec: ToolSpec = {
         { v: 'chi_sim', l: 'Chinese (Simplified)' },
         { v: 'jpn', l: 'Japanese' },
         { v: 'kor', l: 'Korean' },
-        { v: 'ara', l: 'Arabic' }
+        { v: 'ara', l: 'Arabic' },
+        { v: 'ind', l: 'Indonesian' }
       ]
     },
     { key: 'headers', type: 'toggle', label: 'Page headers (PDF)' }

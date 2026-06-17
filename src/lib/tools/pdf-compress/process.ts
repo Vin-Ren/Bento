@@ -9,6 +9,11 @@ import GsWorker from './gs.worker?worker';
 // for when content-length is absent (e.g., cached/compressed responses).
 const LOAD_W = 0.2;
 const NOMINAL_LOAD_MS = 8000;
+// Page events only cover the processing phase. GS's finalization pass (output
+// writing, dedup scan, xref table) emits no events and can take 15-30% of total
+// time. Reserve the last 20% of the compression window for it so the bar keeps
+// moving instead of stalling near 85%.
+const PAGE_FRAC = 0.80;
 
 const PRESET: Record<string, string> = { light: '/printer', balanced: '/ebook', strong: '/screen' };
 
@@ -23,8 +28,12 @@ function buildArgs(level: string, dpi: number): string[] {
     `-dColorImageResolution=${dpi}`,
     '-dDownsampleGrayImages=true',
     `-dGrayImageResolution=${dpi}`,
+    '-dDownsampleMonoImages=true',
+    `-dMonoImageResolution=${dpi}`,
+    '-dMonoImageDownsampleType=/Subsample',
     '-dColorImageDownsampleType=/Bicubic',
     '-dGrayImageDownsampleType=/Bicubic',
+    '-dAutoRotatePages=/None',
     '-dDetectDuplicateImages=true',
     '-dSubsetFonts=true',
     '-dCompressFonts=true',
@@ -58,6 +67,12 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     /* unknown total - fall back to indeterminate per-page progress */
   }
 
+  // Where the bar sits once all page events are received (before finalization).
+  const compressEnd = LOAD_W + PAGE_FRAC * (1 - LOAD_W); // ≈ 0.84
+  // Finalization estimate: output writing + font subsetting. Per-page coefficient deliberately
+  // conservative so asymptotic easing keeps the bar moving even if reality is slower.
+  const nominalFinalizeMs = Math.max(3000, totalPages * 200 + input.byteLength / 300_000);
+
   console.log('[bento:pdf-compress] Loading Ghostscript', { level, dpi, totalPages });
   onProgress?.(0, 'Downloading Ghostscript (~16 MB)...');
 
@@ -82,21 +97,22 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
       }
     };
 
-    // Compression-phase fallback timer: advances the bar through the compression
-    // range at a nominal pace so it never appears stuck when GS page events are
-    // absent or sparse. Page events override this with accurate fractions via the
-    // estimator's never-go-backward guarantee - the timer is just a floor.
-    // Nominal: 1.5 s/page (minimum 6 s), capped at 90% so we never hit 100% early.
+    // Compression-phase fallback timer: advances the bar through the page-processing
+    // window when GS page events are absent or sparse.
+    // Capped at PAGE_FRAC of compression range; once saturated it hands off to the
+    // finalize timer so the bar keeps moving through the output-writing phase.
+    // Nominal: 1.2 s/page (minimum 6 s).
     let compressTimer: ReturnType<typeof setInterval> | undefined;
     let compressStart = 0;
-    const NOMINAL_COMPRESS_MS = Math.max(6000, totalPages * 1500);
+    const NOMINAL_COMPRESS_MS = Math.max(6000, totalPages * 1200);
     const startCompressTimer = () => {
       compressStart = Date.now();
       compressTimer = setInterval(() => {
-        const t = Math.min(0.9, (Date.now() - compressStart) / NOMINAL_COMPRESS_MS);
-        // No note: don't overwrite page-specific status; just silently advance the bar.
+        const t = Math.min(PAGE_FRAC, (Date.now() - compressStart) / NOMINAL_COMPRESS_MS);
         onProgress?.(LOAD_W + t * (1 - LOAD_W));
-      }, 400);
+        // Timer saturated → hand off to finalization phase.
+        if (t >= PAGE_FRAC * 0.98) startFinalizeTimer();
+      }, 300);
     };
     const stopCompressTimer = () => {
       if (compressTimer) {
@@ -105,9 +121,33 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
       }
     };
 
+    // Finalization timer: runs after all pages are processed (or after the compress
+    // timer saturates). Creeps from compressEnd toward 0.99 with a "Finalizing PDF…"
+    // label so the user sees forward motion instead of a frozen bar.
+    let finalizeTimer: ReturnType<typeof setInterval> | undefined;
+    let finalizeStart = 0;
+    const startFinalizeTimer = () => {
+      if (finalizeTimer) return; // idempotent
+      stopCompressTimer();
+      finalizeStart = Date.now();
+      finalizeTimer = setInterval(() => {
+        // Asymptotic easing: bar always moves but decelerates (~92% of range at 1x nominal,
+        // ~99% at 2x nominal). Never freezes regardless of actual GS finalization duration.
+        const t = 1 - Math.exp(-2.5 * (Date.now() - finalizeStart) / nominalFinalizeMs);
+        onProgress?.(compressEnd + t * (0.99 - compressEnd), 'Finalizing PDF...');
+      }, 150);
+    };
+    const stopFinalizeTimer = () => {
+      if (finalizeTimer) {
+        clearInterval(finalizeTimer);
+        finalizeTimer = undefined;
+      }
+    };
+
     const cleanup = () => {
       stopLoadTimer();
       stopCompressTimer();
+      stopFinalizeTimer();
       worker.terminate();
     };
 
@@ -130,6 +170,10 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
         stopLoadTimer();
         onProgress?.(LOAD_W, 'Compressing...');
         startCompressTimer();
+      } else if (msg.type === 'pages_total') {
+        // GS emits "Processing pages 1 through N" before the first Page event.
+        // Use it as a fallback when pdf-lib couldn't determine the count.
+        if (totalPages === 0) totalPages = msg.total as number;
       } else if (msg.type === 'page') {
         stopLoadTimer();
         const p = msg.page as number;
@@ -137,8 +181,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
           `[bento:pdf-compress] Compressing page ${p}${totalPages ? `/${totalPages}` : ''}`
         );
         if (totalPages > 0) {
-          const frac = LOAD_W + Math.min(1, p / totalPages) * (1 - LOAD_W);
-          onProgress?.(frac, `Compressing page ${p} of ${totalPages}...`);
+          // Map pages into the first PAGE_FRAC of the compression window.
+          // The remaining fraction is reserved for the finalization pass.
+          const pageFrac = LOAD_W + Math.min(PAGE_FRAC, (p / totalPages) * PAGE_FRAC) * (1 - LOAD_W);
+          onProgress?.(pageFrac, `Compressing page ${p} of ${totalPages}...`);
+          if (p >= totalPages) startFinalizeTimer();
         } else {
           onProgress?.(-1, `Compressing page ${p}...`);
         }
