@@ -293,40 +293,41 @@
       <button type="button" class="fc-replace mono" onclick={replace}>replace</button>
     </div>
 
-    {#if spec.multiple && files.length > 1}
-      <div class="file-list" role="list">
-        {#each files as f, i (f.name + f.size + i)}
-          <div
-            class="fl-row{dragIdx === i ? ' fl-dragging' : ''}"
-            role="listitem"
-            draggable="true"
-            ondragstart={(e) => dragStart(e, i)}
-            ondragover={(e) => dragOver(e, i)}
-            ondrop={dragDrop}
-            ondragend={dragEnd}
-          >
-            <span class="fl-handle mono" aria-hidden="true">⠿</span>
-            <span class="fl-name">{f.name}</span>
-            <span class="fl-size mono">{formatSize(f.size)}</span>
-            <button
-              type="button"
-              class="fl-remove mono"
-              onclick={() => removeFile(i)}
-              aria-label="Remove {f.name}">×</button
-            >
-          </div>
-        {/each}
-      </div>
-    {/if}
-
     {#if spec.multiple}
-      <FileDropZone
-        label="Drop more files to add"
-        accept={spec.accept}
-        multiple={true}
-        samples={[]}
-        onAdd={addFiles}
-      />
+      <div class="file-stack{files.length > 1 ? ' has-list' : ''}">
+        {#if files.length > 1}
+          <div class="file-list" role="list">
+            {#each files as f, i (f.name + f.size + i)}
+              <div
+                class="fl-row{dragIdx === i ? ' fl-dragging' : ''}"
+                role="listitem"
+                draggable="true"
+                ondragstart={(e) => dragStart(e, i)}
+                ondragover={(e) => dragOver(e, i)}
+                ondrop={dragDrop}
+                ondragend={dragEnd}
+              >
+                <span class="fl-handle mono" aria-hidden="true">⠿</span>
+                <span class="fl-name">{f.name}</span>
+                <span class="fl-size mono">{formatSize(f.size)}</span>
+                <button
+                  type="button"
+                  class="fl-remove mono"
+                  onclick={() => removeFile(i)}
+                  aria-label="Remove {f.name}">×</button
+                >
+              </div>
+            {/each}
+          </div>
+        {/if}
+        <FileDropZone
+          label="Drop more files to add"
+          accept={spec.accept}
+          multiple={true}
+          samples={[]}
+          onAdd={addFiles}
+        />
+      </div>
     {/if}
 
     {#if oversized}

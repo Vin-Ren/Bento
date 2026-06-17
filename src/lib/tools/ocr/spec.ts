@@ -13,7 +13,7 @@ export const spec: ToolSpec = {
   chipTag: 'SCAN',
   multiple: true,
   action: 'Run OCR',
-  defaults: { lang: 'eng', headers: true },
+  defaults: { lang: 'eng', headers: true, merge: false },
   controls: [
     {
       key: 'lang',
@@ -36,7 +36,8 @@ export const spec: ToolSpec = {
         { v: 'ind', l: 'Indonesian' }
       ]
     },
-    { key: 'headers', type: 'toggle', label: 'Page headers (PDF)' }
+    { key: 'headers', type: 'toggle', label: 'Page headers (PDF)' },
+    { key: 'merge', type: 'toggle', label: 'Merge into one txt (batch)' }
   ],
   note: (v) =>
     v.lang === 'eng'

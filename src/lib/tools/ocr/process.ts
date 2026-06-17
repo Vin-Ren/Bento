@@ -89,17 +89,36 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
 
   // The recognize() pass reports 0..1 through the logger; map it into each
   // file+page's slice of the overall bar so batch runs advance smoothly.
+  // Recognition occupies RECOG_START..1.0 of the bar; loading phases get 0..RECOG_START.
+  const RECOG_START = 0.25;
+  // Loading sub-phases Tesseract fires in order, each reporting 0→1 independently.
+  // Map each to a slice of 0..RECOG_START so the bar advances continuously without
+  // ever jumping backward (the estimator only eases forward).
+  const LOAD_PHASES: Record<string, [number, number]> = {
+    'loading tesseract core': [0.0, 0.5],
+    'initializing tesseract': [0.5, 0.6],
+    'loading language traineddata': [0.6, 0.9],
+    'initializing api': [0.9, 1.0]
+  };
   const prog = { base: 0, span: 1, label: 'Recognizing...' };
 
   console.log('[bento:ocr] Loading OCR engine', { lang, files: batch.length });
-  onProgress?.(-1, 'Loading OCR engine...');
   const worker = await createWorker(lang, OEM.LSTM_ONLY, {
     workerPath: `${T}/worker.min.js`,
     corePath: `${T}/core`,
     langPath,
     logger: (m: { status: string; progress: number }) => {
-      if (m.status === 'recognizing text')
-        onProgress?.(prog.base + m.progress * prog.span, prog.label);
+      if (m.status === 'recognizing text') {
+        // Recognition spans RECOG_START..1 of the total bar, scaled per file/page.
+        const frac = RECOG_START + (prog.base + m.progress * prog.span) * (1 - RECOG_START);
+        onProgress?.(frac, prog.label);
+      } else {
+        const phase = LOAD_PHASES[m.status];
+        if (phase) {
+          const [s, e] = phase;
+          onProgress?.((s + m.progress * (e - s)) * RECOG_START, 'Loading OCR engine...');
+        }
+      }
     }
   });
   signal?.addEventListener('abort', () => void worker.terminate());
@@ -165,7 +184,29 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
     onProgress?.(1);
     const isBatch = batch.length > 1;
 
-    if (isBatch) {
+    if (isBatch && values.merge) {
+      // All files merged into a single .txt with filename separators.
+      const sections: string[] = [];
+      for (const { f, pages } of fileResults) {
+        const txt = pages
+          .join('\n\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+        if (!txt) continue;
+        sections.push(`=== ${f.name} ===\n${txt}`);
+      }
+      if (sections.length === 0)
+        throw new Error('No readable text found - try clearer or higher-resolution scans.');
+      const joined = sections.join('\n\n').trim() + '\n';
+      const blob = new Blob([joined], { type: 'text/plain;charset=utf-8' });
+      console.log('[bento:ocr] Done', { output: 'ocr-batch.txt', chars: joined.length });
+      return {
+        blob,
+        name: 'ocr-batch.txt',
+        meta: `${batch.length} files → ${formatSize(blob.size)} text`,
+        cat: null
+      };
+    } else if (isBatch) {
       // Each input file becomes its own .txt inside a zip.
       const entries: { name: string; data: Uint8Array }[] = [];
       for (const { f, pages } of fileResults) {

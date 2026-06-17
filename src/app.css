@@ -1122,6 +1122,36 @@ body {
   margin-bottom: 0;
   border-bottom: none;
 }
+.file-stack {
+  margin-bottom: 22px;
+}
+.file-stack .file-list {
+  margin-bottom: 0;
+}
+.file-stack.has-list .file-list {
+  border-bottom: none;
+}
+.file-stack :global(.dropzone) {
+  border: var(--border);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.file-stack.has-list :global(.dropzone) {
+  border-top: 1px solid var(--divider);
+}
+.file-stack :global(.dz-glyph) {
+  font-size: 14px;
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+.file-stack :global(.dz-main) {
+  font-size: 13px;
+  font-weight: 400;
+  margin-bottom: 0;
+}
 .file-list {
   border: var(--border);
   margin-bottom: 22px;
