@@ -252,10 +252,25 @@
   {:else}
     <div class="file-chip">
       <span class="fc-dot mono">{spec.chipTag ?? 'FILE'}</span>
-      <span class="fc-name">{file.name}</span>
-      <span class="fc-size mono">{formatSize(file.size)}</span>
+      {#if spec.multiple && files.length > 1}
+        <span class="fc-name">{files.length} files</span>
+        <span class="fc-size mono">{formatSize(files.reduce((s, f) => s + f.size, 0))}</span>
+      {:else}
+        <span class="fc-name">{file.name}</span>
+        <span class="fc-size mono">{formatSize(file.size)}</span>
+      {/if}
       <button type="button" class="fc-replace mono" onclick={replace}>replace</button>
     </div>
+
+    {#if spec.multiple}
+      <FileDropZone
+        label="Drop more files to add"
+        accept={spec.accept}
+        multiple={true}
+        samples={[]}
+        onAdd={addFiles}
+      />
+    {/if}
 
     {#if oversized}
       <p class="tool-warn">
