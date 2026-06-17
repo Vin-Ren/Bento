@@ -114,6 +114,13 @@
       year: 'numeric'
     });
   }
+
+  function parseDesc(raw: string): { body: string; ctx: string } {
+    const sep = ' — context — ';
+    const idx = raw.indexOf(sep);
+    if (idx === -1) return { body: raw, ctx: '' };
+    return { body: raw.slice(0, idx).trim(), ctx: raw.slice(idx + sep.length).trim() };
+  }
 </script>
 
 <svelte:head>
@@ -173,7 +180,9 @@
               </div>
               <div class="fb-ttl">{it.title}</div>
               {#if it.description}
-                <div class="fb-desc">{it.description}</div>
+                {@const { body, ctx } = parseDesc(it.description)}
+                {#if body}<div class="fb-desc">{body}</div>{/if}
+                {#if ctx}<div class="fb-ctx mono">{ctx}</div>{/if}
               {/if}
               <div class="fb-meta mono">
                 <span class="fb-meta-author">{it.author}</span>
@@ -210,7 +219,9 @@
                   </div>
                   <div class="fb-ttl">{it.title}</div>
                   {#if it.description}
-                    <div class="fb-desc">{it.description}</div>
+                    {@const { body, ctx } = parseDesc(it.description)}
+                    {#if body}<div class="fb-desc">{body}</div>{/if}
+                    {#if ctx}<div class="fb-ctx mono">{ctx}</div>{/if}
                   {/if}
                   <div class="fb-meta mono">
                     <span class="fb-meta-author">{it.author}</span>
