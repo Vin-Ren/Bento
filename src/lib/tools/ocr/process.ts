@@ -140,9 +140,10 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
               // Within a multi-page PDF: completed pages + current page progress.
               fileRecog[fileIdx] = (pageIdx + m.progress) / totalPages;
             }
-            const label =
-              batch.length > 1 && fileIdx >= 0 ? `OCR ${batch[fileIdx].name}...` : 'Recognizing...';
-            onProgress?.(totalFrac(), label);
+            // No label on per-tick updates — the log dedup tracks stage prefixes and
+            // parallel workers would write hundreds of alternating filename entries.
+            // The labelled onProgress before each recognize() call handles the log.
+            onProgress?.(totalFrac());
           } else {
             const phase = LOAD_PHASES[m.status];
             if (phase) {
@@ -197,6 +198,10 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
               preprocessForOcr(canvas);
               workerState[wi].pageIdx = i - 1; // 0-based before recognize fires
               console.log(`[bento:ocr] w${wi} recognizing ${f.name} page ${i}/${pdf.numPages}`);
+              onProgress?.(
+                totalFrac(),
+                batch.length > 1 ? `OCR ${f.name} p${i}…` : `OCR page ${i} of ${pdf.numPages}…`
+              );
               const { data: r } = await worker.recognize(canvas);
               fileRecog[fi] = i / pdf.numPages; // snap to exact value after page completes
               let text = r.text.trim();
@@ -209,6 +214,7 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
             const canvas = await blobToCanvas(f);
             preprocessForOcr(canvas);
             console.log(`[bento:ocr] w${wi} recognizing ${f.name}`);
+            onProgress?.(totalFrac(), batch.length > 1 ? `OCR ${f.name}…` : 'Recognizing…');
             const { data: r } = await worker.recognize(canvas);
             fileRecog[fi] = 1;
             pages.push(r.text.trim());
