@@ -64,6 +64,7 @@ Canvas-based tools (image, resize, etc.) skip the engine download and are fast e
 ### Self-hosted engines
 
 Heavy wasm engines are vendored under `static/` by install scripts in `scripts/`:
+
 - `static/gs/` — Ghostscript (PDF compress)
 - `static/tesseract/` — Tesseract + English LSTM model (~11 MB)
 - `static/ffmpeg/` — ffmpeg MT + ST cores
@@ -73,6 +74,7 @@ These are not committed to git; `pnpm install` fetches them.
 ### Env config
 
 Defined in `.env.example`; all `PUBLIC_*` (SvelteKit exposes them to the client):
+
 - `PUBLIC_FEEDBACK_URL` — BentoFeedback `/v1` service endpoint
 - `PUBLIC_SPLICE_URL` — external SPLICE editor link
 - `PUBLIC_REPO_URL` — repo URL shown in the UI

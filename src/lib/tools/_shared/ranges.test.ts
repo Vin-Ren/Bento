@@ -15,7 +15,11 @@ describe('parseRanges', () => {
   });
 
   it('parses multiple comma-separated entries', () => {
-    expect(parseRanges('1, 3-5, 7', 10)).toEqual([[1, 1], [3, 5], [7, 7]]);
+    expect(parseRanges('1, 3-5, 7', 10)).toEqual([
+      [1, 1],
+      [3, 5],
+      [7, 7]
+    ]);
   });
 
   it('clamps pages below 1 to 1', () => {

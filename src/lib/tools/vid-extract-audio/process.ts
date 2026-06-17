@@ -34,7 +34,10 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
 
   const blob = new Blob([new Uint8Array(data)], { type: fmt.mime });
   const base = file.name.replace(/\.[^.]+$/, '');
-  console.log('[bento:vid-extract-audio] Done', { output: `${base}-audio.${fmt.ext}`, size: blob.size });
+  console.log('[bento:vid-extract-audio] Done', {
+    output: `${base}-audio.${fmt.ext}`,
+    size: blob.size
+  });
   return {
     blob,
     name: `${base}-audio.${fmt.ext}`,

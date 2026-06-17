@@ -13,7 +13,7 @@ const NOMINAL_LOAD_MS = 8000;
 // writing, dedup scan, xref table) emits no events and can take 15-30% of total
 // time. Reserve the last 20% of the compression window for it so the bar keeps
 // moving instead of stalling near 85%.
-const PAGE_FRAC = 0.80;
+const PAGE_FRAC = 0.8;
 
 const PRESET: Record<string, string> = { light: '/printer', balanced: '/ebook', strong: '/screen' };
 
@@ -133,7 +133,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
       finalizeTimer = setInterval(() => {
         // Asymptotic easing: bar always moves but decelerates (~92% of range at 1x nominal,
         // ~99% at 2x nominal). Never freezes regardless of actual GS finalization duration.
-        const t = 1 - Math.exp(-2.5 * (Date.now() - finalizeStart) / nominalFinalizeMs);
+        const t = 1 - Math.exp((-2.5 * (Date.now() - finalizeStart)) / nominalFinalizeMs);
         onProgress?.(compressEnd + t * (0.99 - compressEnd), 'Finalizing PDF...');
       }, 150);
     };
@@ -183,7 +183,8 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
         if (totalPages > 0) {
           // Map pages into the first PAGE_FRAC of the compression window.
           // The remaining fraction is reserved for the finalization pass.
-          const pageFrac = LOAD_W + Math.min(PAGE_FRAC, (p / totalPages) * PAGE_FRAC) * (1 - LOAD_W);
+          const pageFrac =
+            LOAD_W + Math.min(PAGE_FRAC, (p / totalPages) * PAGE_FRAC) * (1 - LOAD_W);
           onProgress?.(pageFrac, `Compressing page ${p} of ${totalPages}...`);
           if (p >= totalPages) startFinalizeTimer();
         } else {

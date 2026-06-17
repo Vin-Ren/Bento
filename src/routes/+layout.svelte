@@ -104,7 +104,9 @@
       <span class="tb-foot-links" style="display:flex;gap:16px;align-items:baseline">
         <a class="tb-foot-link" href={PORTFOLIO_URL} target="_blank" rel="noopener">portfolio ↗</a>
         <a class="tb-foot-link" href={REPO_URL} target="_blank" rel="noopener">source ↗</a>
-        <button class="tb-foot-link tb-foot-reset" type="button" onclick={() => (resetOpen = true)}>reset</button>
+        <button class="tb-foot-link tb-foot-reset" type="button" onclick={() => (resetOpen = true)}
+          >reset</button
+        >
       </span>
     </footer>
   </div>

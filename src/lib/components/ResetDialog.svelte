@@ -30,9 +30,9 @@
       e.stopPropagation();
       close();
     } else if (e.key === 'Tab' && dialogEl) {
-      const f = Array.from(
-        dialogEl.querySelectorAll<HTMLElement>('button:not([disabled])')
-      ).filter((el) => el.offsetParent !== null);
+      const f = Array.from(dialogEl.querySelectorAll<HTMLElement>('button:not([disabled])')).filter(
+        (el) => el.offsetParent !== null
+      );
       if (!f.length) return;
       const first = f[0];
       const last = f[f.length - 1];
@@ -64,8 +64,8 @@
     </div>
     <div class="rd-body">
       <p class="rd-msg">
-        Clears all cached data (bench items, service worker, storage) and reloads.
-        Use this when something is broken.
+        Clears all cached data (bench items, service worker, storage) and reloads. Use this when
+        something is broken.
       </p>
       <p class="rd-warn mono">Your current bench items will be lost.</p>
       <p class="rd-hint mono">
