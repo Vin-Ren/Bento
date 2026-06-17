@@ -1,15 +1,13 @@
 // ocr - local text recognition with tesseract.js (English LSTM model). Images are
 // recognized directly; PDFs are rendered to page canvases with pdfjs and OCR'd page
 // by page. Engine + language data are self-hosted under /tesseract (no runtime CDN).
-// Multiple workers run in parallel for batch jobs (one worker per concurrent file,
-// up to min(4, hardwareConcurrency)).
+// Multiple workers run in parallel (one per file, capped at hardwareConcurrency).
 import { createWorker, OEM } from 'tesseract.js';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { ProcessFn } from '../types';
 import { formatSize } from '$lib/utils/formatSize';
 import { makeCanvas } from '../_shared/canvas';
-import { zip } from '../_shared/zip';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -97,12 +95,19 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
   // Normalise: single-file tools pass files=[file]; multi-file passes the full array.
   const batch = files.length > 1 ? files : [file];
   console.log('[bento:ocr] Starting', { files: batch.map((f) => f.name), values });
-  const lang = String(values.lang ?? 'eng');
+
+  // Build the Tesseract language string. lang2 enables mixed-language mode (eng+fra etc.).
+  const primaryLang = String(values.lang ?? 'eng');
+  const secondLang = String(values.lang2 ?? '');
+  const lang = secondLang ? `${primaryLang}+${secondLang}` : primaryLang;
+  // English tessdata is self-hosted; anything else (incl. mixed packs) fetches from CDN.
   const langPath = lang === 'eng' ? `${T}/lang` : TESSDATA_CDN;
   const headers = values.headers !== false;
 
-  // Cap workers at 4 and at batch size (no point spawning idle workers).
-  const numWorkers = Math.min(4, navigator.hardwareConcurrency || 2, batch.length);
+  // Use all available logical cores — one worker per concurrent file.
+  // No hard cap: more cores → more parallelism. Capped at batch.length so we
+  // never spawn idle workers.
+  const numWorkers = Math.min(navigator.hardwareConcurrency || 4, batch.length);
   console.log('[bento:ocr] Workers', { numWorkers, files: batch.length, lang });
 
   // Progress state — both arrays are shared across the async worker chains and
@@ -137,19 +142,18 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
           if (m.status === 'recognizing text') {
             const { fileIdx, pageIdx, totalPages } = workerState[wi];
             if (fileIdx >= 0) {
-              // Within a multi-page PDF: completed pages + current page progress.
               fileRecog[fileIdx] = (pageIdx + m.progress) / totalPages;
             }
-            // No label on per-tick updates — the log dedup tracks stage prefixes and
-            // parallel workers would write hundreds of alternating filename entries.
-            // The labelled onProgress before each recognize() call handles the log.
+            // No label on per-tick updates — parallel workers would flood the log
+            // with alternating filenames. The labelled onProgress before each
+            // recognize() call handles the one-per-file log entry.
             onProgress?.(totalFrac());
           } else {
             const phase = LOAD_PHASES[m.status];
             if (phase) {
               const [s, e] = phase;
               workerLoad[wi] = s + m.progress * (e - s);
-              onProgress?.(totalFrac(), 'Loading OCR engine...');
+              onProgress?.(totalFrac(), 'Loading OCR engine…');
             }
           }
         }
@@ -196,14 +200,14 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
               const { canvas, ctx } = makeCanvas(viewport.width, viewport.height);
               await page.render({ canvasContext: ctx, viewport, canvas }).promise;
               preprocessForOcr(canvas);
-              workerState[wi].pageIdx = i - 1; // 0-based before recognize fires
+              workerState[wi].pageIdx = i - 1;
               console.log(`[bento:ocr] w${wi} recognizing ${f.name} page ${i}/${pdf.numPages}`);
               onProgress?.(
                 totalFrac(),
                 batch.length > 1 ? `OCR ${f.name} p${i}…` : `OCR page ${i} of ${pdf.numPages}…`
               );
               const { data: r } = await worker.recognize(canvas);
-              fileRecog[fi] = i / pdf.numPages; // snap to exact value after page completes
+              fileRecog[fi] = i / pdf.numPages;
               let text = r.text.trim();
               if (headers) text = `- Page ${i} -\n${text}`;
               pages.push(text);
@@ -238,8 +242,8 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
     onProgress?.(1);
     const isBatch = batch.length > 1;
 
-    if (isBatch && values.merge) {
-      // All files merged into a single .txt with filename separators.
+    if (isBatch) {
+      // Batch: all files merged into a single .txt with === filename === separators.
       const sections: string[] = [];
       for (const { f, pages } of fileResults) {
         const txt = pages
@@ -258,29 +262,6 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
         blob,
         name: 'ocr-batch.txt',
         meta: `${batch.length} files → ${formatSize(blob.size)} text`,
-        cat: null
-      };
-    } else if (isBatch) {
-      // Each input file becomes its own .txt inside a zip.
-      const entries: { name: string; data: Uint8Array }[] = [];
-      for (const { f, pages } of fileResults) {
-        const txt =
-          pages
-            .join('\n\n')
-            .replace(/\n{3,}/g, '\n\n')
-            .trim() + '\n';
-        if (!txt.trim()) continue;
-        const base = f.name.replace(/\.[^.]+$/, '');
-        entries.push({ name: `${base}-ocr.txt`, data: new TextEncoder().encode(txt) });
-      }
-      if (entries.length === 0)
-        throw new Error('No readable text found - try clearer or higher-resolution scans.');
-      const blob = await zip(entries, 6);
-      console.log('[bento:ocr] Done', { output: 'ocr-batch.zip', files: entries.length });
-      return {
-        blob,
-        name: 'ocr-batch.zip',
-        meta: `${batch.length} files → ${formatSize(blob.size)} zip`,
         cat: null
       };
     } else {
