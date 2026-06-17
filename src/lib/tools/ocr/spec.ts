@@ -5,12 +5,13 @@ export const spec: ToolSpec = {
   id: 'ocr',
   cat: 'pdf',
   name: 'OCR Scan',
-  desc: 'Read text off a scanned image or PDF in 13 languages - runs locally.',
-  // Accepts both a raster image and a scanned PDF (rendered to pages internally).
+  desc: 'Read text off scanned images or a PDF in 13 languages - runs locally.',
+  // Accepts raster images (batch) and scanned PDFs (rendered to pages internally).
   accepts: ['img', 'pdf'],
   produces: null,
   accept: 'image/*,.pdf,application/pdf',
   chipTag: 'SCAN',
+  multiple: true,
   action: 'Run OCR',
   defaults: { lang: 'eng', headers: true },
   controls: [

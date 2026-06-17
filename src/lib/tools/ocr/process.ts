@@ -78,18 +78,19 @@ function blobToCanvas(blob: Blob): Promise<HTMLCanvasElement> {
   });
 }
 
-export const process: ProcessFn = async ({ file }, { values, onProgress, signal }) => {
-  console.log('[bento:ocr] Starting', { file: file.name, size: file.size, values });
+export const process: ProcessFn = async ({ file, files }, { values, onProgress, signal }) => {
+  // Normalise: single-file tools pass files=[file]; multi-file passes the full array.
+  const batch = files.length > 1 ? files : [file];
+  console.log('[bento:ocr] Starting', { files: batch.map((f) => f.name), values });
   const lang = String(values.lang ?? 'eng');
   const langPath = lang === 'eng' ? `${T}/lang` : TESSDATA_CDN;
   const headers = values.headers !== false;
-  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 
-  // The recognize() pass reports 0..1 through the logger; map it into the current
-  // page's slice of the overall bar so multi-page PDFs advance smoothly.
+  // The recognize() pass reports 0..1 through the logger; map it into each
+  // file+page's slice of the overall bar so batch runs advance smoothly.
   const prog = { base: 0, span: 1, label: 'Recognizing...' };
 
-  console.log('[bento:ocr] Loading OCR engine', { lang, isPdf });
+  console.log('[bento:ocr] Loading OCR engine', { lang, files: batch.length });
   onProgress?.(-1, 'Loading OCR engine...');
   const worker = await createWorker(lang, OEM.LSTM_ONLY, {
     workerPath: `${T}/worker.min.js`,
@@ -105,40 +106,59 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
   try {
     const sections: string[] = [];
 
-    if (isPdf) {
-      const data = new Uint8Array(await file.arrayBuffer());
-      let pdf;
-      try {
-        pdf = await pdfjs.getDocument({ data }).promise;
-      } catch {
-        throw new Error('Could not read this PDF.');
+    for (let fi = 0; fi < batch.length; fi++) {
+      if (signal?.aborted) throw new Error('Cancelled.');
+      const f = batch[fi];
+      const fileBase = fi / batch.length;
+      const fileSpan = 1 / batch.length;
+      const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+
+      if (batch.length > 1 && headers) {
+        sections.push(`=== ${f.name} ===`);
       }
-      for (let i = 1; i <= pdf.numPages; i++) {
-        if (signal?.aborted) throw new Error('Cancelled.');
-        const page = await pdf.getPage(i);
-        // 3x scale ~225 dpi - meaningfully better than 2x for small or dense text
-        const viewport = page.getViewport({ scale: 3 });
-        const { canvas, ctx } = makeCanvas(viewport.width, viewport.height);
-        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+
+      if (isPdf) {
+        const data = new Uint8Array(await f.arrayBuffer());
+        let pdf;
+        try {
+          pdf = await pdfjs.getDocument({ data }).promise;
+        } catch {
+          throw new Error(`Could not read PDF: ${f.name}`);
+        }
+        for (let i = 1; i <= pdf.numPages; i++) {
+          if (signal?.aborted) throw new Error('Cancelled.');
+          const page = await pdf.getPage(i);
+          // 3x scale ~225 dpi - meaningfully better than 2x for small or dense text
+          const viewport = page.getViewport({ scale: 3 });
+          const { canvas, ctx } = makeCanvas(viewport.width, viewport.height);
+          await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+          preprocessForOcr(canvas);
+          prog.base = fileBase + ((i - 1) / pdf.numPages) * fileSpan;
+          prog.span = fileSpan / pdf.numPages;
+          prog.label =
+            batch.length > 1
+              ? `OCR ${f.name} page ${i} of ${pdf.numPages}...`
+              : `OCR page ${i} of ${pdf.numPages}...`;
+          console.log(`[bento:ocr] Recognizing ${f.name} page ${i}/${pdf.numPages}`);
+          const { data: r } = await worker.recognize(canvas);
+          let text = r.text.trim();
+          if (headers) text = `- Page ${i} -\n${text}`;
+          sections.push(text);
+        }
+      } else {
+        prog.base = fileBase;
+        prog.span = fileSpan;
+        onProgress?.(
+          fileBase,
+          batch.length > 1 ? `Preprocessing ${f.name}...` : 'Preprocessing image...'
+        );
+        const canvas = await blobToCanvas(f);
         preprocessForOcr(canvas);
-        prog.base = (i - 1) / pdf.numPages;
-        prog.span = 1 / pdf.numPages;
-        prog.label = `OCR page ${i} of ${pdf.numPages}...`;
-        console.log(`[bento:ocr] Recognizing page ${i}/${pdf.numPages}`);
+        prog.label = batch.length > 1 ? `OCR ${f.name}...` : 'Recognizing...';
+        onProgress?.(fileBase, prog.label);
         const { data: r } = await worker.recognize(canvas);
-        let text = r.text.trim();
-        if (headers) text = `- Page ${i} -\n${text}`;
-        sections.push(text);
+        sections.push(r.text.trim());
       }
-    } else {
-      prog.base = 0;
-      prog.span = 1;
-      onProgress?.(-1, 'Preprocessing image...');
-      const canvas = await blobToCanvas(file);
-      preprocessForOcr(canvas);
-      onProgress?.(0, 'Recognizing...');
-      const { data: r } = await worker.recognize(canvas);
-      sections.push(r.text.trim());
     }
 
     const joined =
@@ -151,13 +171,16 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
     }
     const blob = new Blob([joined], { type: 'text/plain;charset=utf-8' });
     onProgress?.(1);
-    const base = file.name.replace(/\.[^.]+$/, '');
-    const src = isPdf ? 'PDF' : 'image';
+
+    const isBatch = batch.length > 1;
+    const base = isBatch ? 'ocr-batch' : file.name.replace(/\.[^.]+$/, '');
+    const hasPdf = batch.some((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+    const src = isBatch ? `${batch.length} files` : hasPdf ? 'PDF' : 'image';
     console.log('[bento:ocr] Done', { output: `${base}-ocr.txt`, chars: joined.length, src });
     return {
       blob,
       name: `${base}-ocr.txt`,
-      meta: `${src} - ${formatSize(blob.size)} text`,
+      meta: `${src} · ${formatSize(blob.size)} text`,
       cat: null
     };
   } finally {
