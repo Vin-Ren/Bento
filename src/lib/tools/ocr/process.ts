@@ -7,6 +7,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { ProcessFn } from '../types';
 import { formatSize } from '$lib/utils/formatSize';
 import { makeCanvas } from '../_shared/canvas';
+import { zip } from '../_shared/zip';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -104,7 +105,8 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
   signal?.addEventListener('abort', () => void worker.terminate());
 
   try {
-    const sections: string[] = [];
+    // Collect per-file page sections so batch runs can zip them separately.
+    const fileResults: { f: File; pages: string[] }[] = [];
 
     for (let fi = 0; fi < batch.length; fi++) {
       if (signal?.aborted) throw new Error('Cancelled.');
@@ -112,10 +114,7 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
       const fileBase = fi / batch.length;
       const fileSpan = 1 / batch.length;
       const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-
-      if (batch.length > 1 && headers) {
-        sections.push(`=== ${f.name} ===`);
-      }
+      const pages: string[] = [];
 
       if (isPdf) {
         const data = new Uint8Array(await f.arrayBuffer());
@@ -143,7 +142,7 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
           const { data: r } = await worker.recognize(canvas);
           let text = r.text.trim();
           if (headers) text = `- Page ${i} -\n${text}`;
-          sections.push(text);
+          pages.push(text);
         }
       } else {
         prog.base = fileBase;
@@ -157,32 +156,58 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
         prog.label = batch.length > 1 ? `OCR ${f.name}...` : 'Recognizing...';
         onProgress?.(fileBase, prog.label);
         const { data: r } = await worker.recognize(canvas);
-        sections.push(r.text.trim());
+        pages.push(r.text.trim());
       }
+
+      fileResults.push({ f, pages });
     }
 
-    const joined =
-      sections
-        .join('\n\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim() + '\n';
-    if (joined.trim().length === 0) {
-      throw new Error('No readable text found - try a clearer or higher-resolution scan.');
-    }
-    const blob = new Blob([joined], { type: 'text/plain;charset=utf-8' });
     onProgress?.(1);
-
     const isBatch = batch.length > 1;
-    const base = isBatch ? 'ocr-batch' : file.name.replace(/\.[^.]+$/, '');
-    const hasPdf = batch.some((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
-    const src = isBatch ? `${batch.length} files` : hasPdf ? 'PDF' : 'image';
-    console.log('[bento:ocr] Done', { output: `${base}-ocr.txt`, chars: joined.length, src });
-    return {
-      blob,
-      name: `${base}-ocr.txt`,
-      meta: `${src} · ${formatSize(blob.size)} text`,
-      cat: null
-    };
+
+    if (isBatch) {
+      // Each input file becomes its own .txt inside a zip.
+      const entries: { name: string; data: Uint8Array }[] = [];
+      for (const { f, pages } of fileResults) {
+        const txt =
+          pages
+            .join('\n\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim() + '\n';
+        if (!txt.trim()) continue;
+        const base = f.name.replace(/\.[^.]+$/, '');
+        entries.push({ name: `${base}-ocr.txt`, data: new TextEncoder().encode(txt) });
+      }
+      if (entries.length === 0)
+        throw new Error('No readable text found - try clearer or higher-resolution scans.');
+      const blob = await zip(entries, 6);
+      console.log('[bento:ocr] Done', { output: 'ocr-batch.zip', files: entries.length });
+      return {
+        blob,
+        name: 'ocr-batch.zip',
+        meta: `${batch.length} files → ${formatSize(blob.size)} zip`,
+        cat: null
+      };
+    } else {
+      const { f, pages } = fileResults[0];
+      const joined =
+        pages
+          .join('\n\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim() + '\n';
+      if (!joined.trim())
+        throw new Error('No readable text found - try a clearer or higher-resolution scan.');
+      const blob = new Blob([joined], { type: 'text/plain;charset=utf-8' });
+      const base = f.name.replace(/\.[^.]+$/, '');
+      const hasPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      console.log('[bento:ocr] Done', { output: `${base}-ocr.txt`, chars: joined.length });
+      return {
+        blob,
+        name: `${base}-ocr.txt`,
+        meta: `${hasPdf ? 'PDF' : 'image'} · ${formatSize(blob.size)} text`,
+        cat: null
+      };
+    }
   } finally {
     await worker.terminate();
   }

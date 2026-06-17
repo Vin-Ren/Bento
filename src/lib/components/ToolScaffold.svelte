@@ -137,6 +137,37 @@
     reset();
   }
 
+  let dragIdx = $state<number | null>(null);
+
+  function dragStart(e: DragEvent, i: number) {
+    dragIdx = i;
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function dragOver(e: DragEvent, i: number) {
+    e.preventDefault();
+    if (dragIdx === null || dragIdx === i) return;
+    const next = [...files];
+    const [item] = next.splice(dragIdx, 1);
+    next.splice(i, 0, item);
+    files = next;
+    dragIdx = i;
+  }
+
+  function dragDrop(e: DragEvent) {
+    e.preventDefault();
+  }
+
+  function dragEnd() {
+    dragIdx = null;
+  }
+
+  function removeFile(i: number) {
+    const next = files.filter((_, idx) => idx !== i);
+    files = next;
+    if (next.length === 0) reset();
+  }
+
   /** File the current result onto the bench, once (guarded against re-download). */
   async function commitToBench() {
     if (committed || !result) return;
@@ -250,7 +281,7 @@
       onAdd={addFiles}
     />
   {:else}
-    <div class="file-chip">
+    <div class="file-chip{spec.multiple && files.length > 1 ? ' file-chip-summary' : ''}">
       <span class="fc-dot mono">{spec.chipTag ?? 'FILE'}</span>
       {#if spec.multiple && files.length > 1}
         <span class="fc-name">{files.length} files</span>
@@ -261,6 +292,32 @@
       {/if}
       <button type="button" class="fc-replace mono" onclick={replace}>replace</button>
     </div>
+
+    {#if spec.multiple && files.length > 1}
+      <div class="file-list" role="list">
+        {#each files as f, i (f.name + f.size + i)}
+          <div
+            class="fl-row{dragIdx === i ? ' fl-dragging' : ''}"
+            role="listitem"
+            draggable="true"
+            ondragstart={(e) => dragStart(e, i)}
+            ondragover={(e) => dragOver(e, i)}
+            ondrop={dragDrop}
+            ondragend={dragEnd}
+          >
+            <span class="fl-handle mono" aria-hidden="true">⠿</span>
+            <span class="fl-name">{f.name}</span>
+            <span class="fl-size mono">{formatSize(f.size)}</span>
+            <button
+              type="button"
+              class="fl-remove mono"
+              onclick={() => removeFile(i)}
+              aria-label="Remove {f.name}">×</button
+            >
+          </div>
+        {/each}
+      </div>
+    {/if}
 
     {#if spec.multiple}
       <FileDropZone
