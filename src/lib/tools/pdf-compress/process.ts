@@ -34,7 +34,11 @@ function buildArgs(level: string, dpi: number): string[] {
     '-dColorImageDownsampleType=/Bicubic',
     '-dGrayImageDownsampleType=/Bicubic',
     '-dAutoRotatePages=/None',
-    '-dDetectDuplicateImages=true',
+    // Only worth the cost on 'strong' — hashing every image across the whole PDF
+    // happens silently during finalization and adds 15-60 s on image-heavy files.
+    // Most authoring tools already deduplicate images, so the saving is near-zero
+    // for 'light' and 'balanced'.
+    ...(level === 'strong' ? ['-dDetectDuplicateImages=true'] : []),
     '-dSubsetFonts=true',
     '-dCompressFonts=true',
     '-dNOPAUSE',
@@ -69,9 +73,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
 
   // Where the bar sits once all page events are received (before finalization).
   const compressEnd = LOAD_W + PAGE_FRAC * (1 - LOAD_W); // ≈ 0.84
-  // Finalization estimate: output writing + font subsetting. Per-page coefficient deliberately
-  // conservative so asymptotic easing keeps the bar moving even if reality is slower.
-  const nominalFinalizeMs = Math.max(3000, totalPages * 200 + input.byteLength / 300_000);
+  // Finalization estimate: output writing + font subsetting + (if strong) image dedup scan.
+  // File size drives most of the cost (image data compression); pages drive font subsetting.
+  // Old divisor of 300_000 made large files contribute almost nothing — bumped to 50_000
+  // so a 50 MB PDF estimates ~17 s instead of ~10 s, keeping the bar from flatlining early.
+  const nominalFinalizeMs = Math.max(4000, totalPages * 150 + input.byteLength / 50_000);
 
   console.log('[bento:pdf-compress] Loading Ghostscript', { level, dpi, totalPages });
   onProgress?.(0, 'Downloading Ghostscript (~16 MB)...');
