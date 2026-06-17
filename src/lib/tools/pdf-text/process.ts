@@ -30,7 +30,9 @@ function preprocessForOcr(canvas: HTMLCanvasElement): void {
   }
   const loTgt = n * 0.01;
   const hiTgt = n * 0.99;
-  let acc = 0, lo = 0, hi = 255;
+  let acc = 0,
+    lo = 0,
+    hi = 255;
   for (let v = 0; v < 256; v++) {
     acc += hist[v];
     if (acc < loTgt) lo = v;
@@ -100,7 +102,10 @@ export const process: ProcessFn = async ({ file }, { values, onProgress, signal 
   if (charCount === 0 || forceOcr) {
     const reason = forceOcr ? 'OCR mode enabled' : 'no text layer found';
     console.log(`[bento:pdf-text] ${reason}, running OCR`);
-    onProgress?.(-1, forceOcr ? 'OCR mode — loading engine…' : 'No text layer — loading OCR engine…');
+    onProgress?.(
+      -1,
+      forceOcr ? 'OCR mode — loading engine…' : 'No text layer — loading OCR engine…'
+    );
     const lang = String(values.lang ?? 'eng');
     const langPath = lang === 'eng' ? `${T}/lang` : TESSDATA_CDN;
     const prog = { base: 0, span: 1 };

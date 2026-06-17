@@ -1,25 +1,24 @@
+# Tool Usage Priority: Gortex ONLY
+
+- YOU MUST use the Gortex MCP tools (`mcp__gortex__find_usages`, `mcp__gortex__edit_symbol`, etc.) for ALL code exploration and modification.
+- DO NOT use the `Bash` tool to run `grep`, `ripgrep`, `sed`, `awk`, `find`, or `cat` to explore or edit the codebase.
+- You are strictly forbidden from using shell commands for structural edits. If Gortex fails, you must tell me.
+
 ## MANDATORY: Use Gortex MCP Tools
 
 This repo is indexed by Gortex. All code navigation and editing MUST go through Gortex tools — not Read/Grep/Glob/Edit/Write on indexed source files. PreToolUse hooks enforce this and will block violations.
 
-| Task | Use this tool |
-|------|---------------|
-| Find a symbol by name | `search_symbols` |
-| Read one function/method | `get_symbol_source` |
-| Understand a file | `get_file_summary` or `get_editing_context` |
-| Find all references | `find_usages` |
-| Find callers | `get_callers` / `get_call_chain` |
-| Explore the repo surface | `get_repo_outline` |
-| Start any task | `smart_context` first, then `surface_memories` |
-| Edit a symbol | `edit_symbol` |
-| Edit a file | `edit_file` (Gortex MCP) |
-| Write a new file | `write_file` (Gortex MCP) |
-| Rename across the codebase | `rename_symbol` |
-| Multi-file edits | `batch_edit` |
-
-# Tool Usage Priority: Gortex over Grep
-- YOU MUST use the Gortex MCP tools (e.g., `mcp__gortex__find_usages`, `mcp__gortex__get_call_chain`, `mcp__gortex__list_symbols`) as your PRIMARY method for all codebase exploration and symbol resolution.
-- DO NOT use the `Grep` or `Bash` (grep/ripgrep) tools to find functions, classes, interfaces, or references.
-- You may ONLY use `grep` for plain-text searches (like finding a hardcoded URL or error string) OR if the Gortex tools explicitly fail.
-- If you fall back to `grep`, you must first output a brief explanation of why Gortex failed.
-
+| Task                       | Use this tool                                  |
+| -------------------------- | ---------------------------------------------- |
+| Find a symbol by name      | `search_symbols`                               |
+| Read one function/method   | `get_symbol_source`                            |
+| Understand a file          | `get_file_summary` or `get_editing_context`    |
+| Find all references        | `find_usages`                                  |
+| Find callers               | `get_callers` / `get_call_chain`               |
+| Explore the repo surface   | `get_repo_outline`                             |
+| Start any task             | `smart_context` first, then `surface_memories` |
+| Edit a symbol              | `edit_symbol`                                  |
+| Edit a file                | `edit_file` (Gortex MCP)                       |
+| Write a new file           | `write_file` (Gortex MCP)                      |
+| Rename across the codebase | `rename_symbol`                                |
+| Multi-file edits           | `batch_edit`                                   |
