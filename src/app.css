@@ -880,6 +880,65 @@ body {
 .fb-status.shipped .dot {
   background: var(--state-shipped);
 }
+.fb-status.dropped .dot {
+  background: var(--muted);
+}
+.fb-item-dropped {
+  opacity: 0.55;
+}
+.fb-votes-inert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 2px solid var(--divider);
+  min-width: 46px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.fb-dropped {
+  border: var(--border);
+  border-top: none;
+  margin-bottom: 0;
+}
+.fb-dropped-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  list-style: none;
+  user-select: none;
+}
+.fb-dropped-summary::-webkit-details-marker {
+  display: none;
+}
+.fb-dropped-summary::before {
+  content: '▶';
+  font-size: 8px;
+  transition: transform 120ms;
+}
+details[open] .fb-dropped-summary::before {
+  transform: rotate(90deg);
+}
+.fb-dropped-count {
+  font-size: 10px;
+}
+.fb-dropped .fb-list {
+  border: none;
+  border-top: var(--border);
+  margin-top: 0;
+}
+.fb-meta-sep {
+  margin: 0 4px;
+  color: var(--divider);
+}
+.fb-meta-author {
+  color: var(--ink);
+}
 
 /* submit form */
 .fb-form {

@@ -9,7 +9,8 @@
     open: 'Open',
     planned: 'Planned',
     progress: 'In Progress',
-    shipped: 'Shipped'
+    shipped: 'Shipped',
+    dropped: 'Dropped'
   };
   const FILTERS: Array<[ListFilter, string]> = [
     ['all', 'All'],
@@ -44,25 +45,29 @@
 
   onMount(refresh);
 
+  // Dropped items live in their own collapsible section; exclude from main list.
   const shown = $derived.by(() =>
-    items.filter((it) => {
-      if (filter === 'all') return true;
-      if (filter === 'bug' || filter === 'feature') return it.type === filter;
-      if (filter === 'open') return it.status !== 'shipped';
-      if (filter === 'shipped') return it.status === 'shipped';
-      return true;
-    })
+    items
+      .filter((it) => it.status !== 'dropped')
+      .filter((it) => {
+        if (filter === 'all') return true;
+        if (filter === 'bug' || filter === 'feature') return it.type === filter;
+        if (filter === 'open') return it.status !== 'shipped';
+        if (filter === 'shipped') return it.status === 'shipped';
+        return true;
+      })
   );
 
+  const dropped = $derived(items.filter((it) => it.status === 'dropped'));
+
   const counts = $derived({
-    bug: items.filter((i) => i.type === 'bug').length,
-    feature: items.filter((i) => i.type === 'feature').length
+    bug: items.filter((i) => i.type === 'bug' && i.status !== 'dropped').length,
+    feature: items.filter((i) => i.type === 'feature' && i.status !== 'dropped').length
   });
 
   async function vote(it: FeedbackItem) {
     const was = voted[it.id];
     const delta = was ? -1 : 1;
-    // optimistic
     it.score += delta;
     voted[it.id] = !was;
     try {
@@ -100,6 +105,14 @@
     } finally {
       submitting = false;
     }
+  }
+
+  function fmtDate(ts: number): string {
+    return new Date(ts).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
   }
 </script>
 
@@ -159,9 +172,16 @@
                 <span class="fb-target mono">{targetLabel(it.target)}</span>
               </div>
               <div class="fb-ttl">{it.title}</div>
-              <div class="fb-desc">{it.description}</div>
-              <div class="fb-meta">
-                {it.author} · {new Date(it.createdAt).toLocaleDateString('en-GB')}
+              {#if it.description}
+                <div class="fb-desc">{it.description}</div>
+              {/if}
+              <div class="fb-meta mono">
+                <span class="fb-meta-author">{it.author}</span>
+                <span class="fb-meta-sep">·</span>
+                <time
+                  datetime={new Date(it.createdAt).toISOString()}
+                  title={new Date(it.createdAt).toLocaleString()}>{fmtDate(it.createdAt)}</time
+                >
               </div>
             </div>
             <div class="fb-status {it.status}">
@@ -170,6 +190,45 @@
           </div>
         {/each}
       </div>
+
+      {#if dropped.length > 0}
+        <details class="fb-dropped">
+          <summary class="fb-dropped-summary mono">
+            Dropped <span class="fb-dropped-count">({dropped.length})</span>
+          </summary>
+          <div class="fb-list">
+            {#each dropped as it (it.id)}
+              <div class="fb-item fb-item-dropped">
+                <div class="fb-votes fb-votes-inert" aria-hidden="true">
+                  <span class="v-caret">▲</span>
+                  <span class="v-num">{it.score}</span>
+                </div>
+                <div class="fb-main">
+                  <div class="fb-titletop">
+                    <span class="fb-type {it.type}">{it.type === 'bug' ? 'Bug' : 'Request'}</span>
+                    <span class="fb-target mono">{targetLabel(it.target)}</span>
+                  </div>
+                  <div class="fb-ttl">{it.title}</div>
+                  {#if it.description}
+                    <div class="fb-desc">{it.description}</div>
+                  {/if}
+                  <div class="fb-meta mono">
+                    <span class="fb-meta-author">{it.author}</span>
+                    <span class="fb-meta-sep">·</span>
+                    <time
+                      datetime={new Date(it.createdAt).toISOString()}
+                      title={new Date(it.createdAt).toLocaleString()}>{fmtDate(it.createdAt)}</time
+                    >
+                  </div>
+                </div>
+                <div class="fb-status dropped">
+                  <span class="dot"></span>{STATUS_LABEL.dropped}
+                </div>
+              </div>
+            {/each}
+          </div>
+        </details>
+      {/if}
     {/if}
 
     <div class="fb-form">

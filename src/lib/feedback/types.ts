@@ -1,7 +1,7 @@
 // Published /v1 contract types - standalone (no imports) so it copies as one
 // file into each consumer app.
 export type FeedbackType = 'bug' | 'feature';
-export type FeedbackStatus = 'open' | 'planned' | 'progress' | 'shipped';
+export type FeedbackStatus = 'open' | 'planned' | 'progress' | 'shipped' | 'dropped';
 export type ListFilter = 'all' | 'bug' | 'feature' | 'open' | 'shipped';
 
 export interface FeedbackItem {
