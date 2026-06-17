@@ -1,6 +1,8 @@
 // ocr - local text recognition with tesseract.js (English LSTM model). Images are
 // recognized directly; PDFs are rendered to page canvases with pdfjs and OCR'd page
 // by page. Engine + language data are self-hosted under /tesseract (no runtime CDN).
+// Multiple workers run in parallel for batch jobs (one worker per concurrent file,
+// up to min(4, hardwareConcurrency)).
 import { createWorker, OEM } from 'tesseract.js';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -15,6 +17,18 @@ const T = new URL(`${import.meta.env.BASE_URL}tesseract`, location.origin).href;
 
 // English is self-hosted under /tesseract/lang; other languages fetch on first use.
 const TESSDATA_CDN = 'https://tessdata.projectnaptha.com/4.0.0';
+
+// Loading phase fraction: 0..RECOG_START = engine load, RECOG_START..1 = recognition.
+const RECOG_START = 0.25;
+
+// Tesseract fires these loading sub-phases in order, each reporting 0→1 independently.
+// Map each to a slice of 0..1 so the bar advances without backward jumps.
+const LOAD_PHASES: Record<string, [number, number]> = {
+  'loading tesseract core': [0.0, 0.5],
+  'initializing tesseract': [0.5, 0.6],
+  'loading language traineddata': [0.6, 0.9],
+  'initializing api': [0.9, 1.0]
+};
 
 /**
  * Preprocess a canvas for OCR: convert to grayscale + stretch contrast using the
@@ -87,98 +101,132 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
   const langPath = lang === 'eng' ? `${T}/lang` : TESSDATA_CDN;
   const headers = values.headers !== false;
 
-  // The recognize() pass reports 0..1 through the logger; map it into each
-  // file+page's slice of the overall bar so batch runs advance smoothly.
-  // Recognition occupies RECOG_START..1.0 of the bar; loading phases get 0..RECOG_START.
-  const RECOG_START = 0.25;
-  // Loading sub-phases Tesseract fires in order, each reporting 0→1 independently.
-  // Map each to a slice of 0..RECOG_START so the bar advances continuously without
-  // ever jumping backward (the estimator only eases forward).
-  const LOAD_PHASES: Record<string, [number, number]> = {
-    'loading tesseract core': [0.0, 0.5],
-    'initializing tesseract': [0.5, 0.6],
-    'loading language traineddata': [0.6, 0.9],
-    'initializing api': [0.9, 1.0]
-  };
-  const prog = { base: 0, span: 1, label: 'Recognizing...' };
+  // Cap workers at 4 and at batch size (no point spawning idle workers).
+  const numWorkers = Math.min(4, navigator.hardwareConcurrency || 2, batch.length);
+  console.log('[bento:ocr] Workers', { numWorkers, files: batch.length, lang });
 
-  console.log('[bento:ocr] Loading OCR engine', { lang, files: batch.length });
-  const worker = await createWorker(lang, OEM.LSTM_ONLY, {
-    workerPath: `${T}/worker.min.js`,
-    corePath: `${T}/core`,
-    langPath,
-    logger: (m: { status: string; progress: number }) => {
-      if (m.status === 'recognizing text') {
-        // Recognition spans RECOG_START..1 of the total bar, scaled per file/page.
-        const frac = RECOG_START + (prog.base + m.progress * prog.span) * (1 - RECOG_START);
-        onProgress?.(frac, prog.label);
-      } else {
-        const phase = LOAD_PHASES[m.status];
-        if (phase) {
-          const [s, e] = phase;
-          onProgress?.((s + m.progress * (e - s)) * RECOG_START, 'Loading OCR engine...');
+  // Progress state — both arrays are shared across the async worker chains and
+  // read synchronously in totalFrac(), so no race hazard in single-threaded JS.
+  //
+  // workerLoad[wi] = 0..1 fraction of the loading slice (0..RECOG_START)
+  // fileRecog[fi]  = 0..1 fraction of the recognition slice per file
+  const workerLoad = new Array<number>(numWorkers).fill(0);
+  const fileRecog = new Array<number>(batch.length).fill(0);
+
+  // Per-worker mutable state for the logger to locate progress within the right file/page.
+  const workerState = Array.from({ length: numWorkers }, () => ({
+    fileIdx: -1,
+    pageIdx: 0, // 0-based page currently being recognized
+    totalPages: 1
+  }));
+
+  function totalFrac(): number {
+    const loadAvg = workerLoad.reduce((a, b) => a + b, 0) / numWorkers;
+    const recogAvg = fileRecog.reduce((a, b) => a + b, 0) / batch.length;
+    return loadAvg * RECOG_START + recogAvg * (1 - RECOG_START);
+  }
+
+  // Create all workers in parallel so loading phases overlap.
+  const workers = await Promise.all(
+    Array.from({ length: numWorkers }, (_, wi) =>
+      createWorker(lang, OEM.LSTM_ONLY, {
+        workerPath: `${T}/worker.min.js`,
+        corePath: `${T}/core`,
+        langPath,
+        logger: (m: { status: string; progress: number }) => {
+          if (m.status === 'recognizing text') {
+            const { fileIdx, pageIdx, totalPages } = workerState[wi];
+            if (fileIdx >= 0) {
+              // Within a multi-page PDF: completed pages + current page progress.
+              fileRecog[fileIdx] = (pageIdx + m.progress) / totalPages;
+            }
+            const label =
+              batch.length > 1 && fileIdx >= 0 ? `OCR ${batch[fileIdx].name}...` : 'Recognizing...';
+            onProgress?.(totalFrac(), label);
+          } else {
+            const phase = LOAD_PHASES[m.status];
+            if (phase) {
+              const [s, e] = phase;
+              workerLoad[wi] = s + m.progress * (e - s);
+              onProgress?.(totalFrac(), 'Loading OCR engine...');
+            }
+          }
         }
-      }
-    }
-  });
-  signal?.addEventListener('abort', () => void worker.terminate());
+      })
+    )
+  );
+
+  signal?.addEventListener('abort', () => void Promise.all(workers.map((w) => w.terminate())));
 
   try {
-    // Collect per-file page sections so batch runs can zip them separately.
-    const fileResults: { f: File; pages: string[] }[] = [];
-
+    // Distribute files round-robin across workers so no worker idles while another
+    // has a queue. Each worker processes its slice sequentially.
+    const chunks: number[][] = Array.from({ length: numWorkers }, () => []);
     for (let fi = 0; fi < batch.length; fi++) {
-      if (signal?.aborted) throw new Error('Cancelled.');
-      const f = batch[fi];
-      const fileBase = fi / batch.length;
-      const fileSpan = 1 / batch.length;
-      const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-      const pages: string[] = [];
+      chunks[fi % numWorkers].push(fi);
+    }
 
-      if (isPdf) {
-        const data = new Uint8Array(await f.arrayBuffer());
-        let pdf;
-        try {
-          pdf = await pdfjs.getDocument({ data }).promise;
-        } catch {
-          throw new Error(`Could not read PDF: ${f.name}`);
-        }
-        for (let i = 1; i <= pdf.numPages; i++) {
+    // Run all worker chunks in parallel; collect per-chunk results.
+    const chunkResults = await Promise.all(
+      workers.map(async (worker, wi) => {
+        const results: { f: File; pages: string[] }[] = [];
+
+        for (const fi of chunks[wi]) {
           if (signal?.aborted) throw new Error('Cancelled.');
-          const page = await pdf.getPage(i);
-          // 3x scale ~225 dpi - meaningfully better than 2x for small or dense text
-          const viewport = page.getViewport({ scale: 3 });
-          const { canvas, ctx } = makeCanvas(viewport.width, viewport.height);
-          await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-          preprocessForOcr(canvas);
-          prog.base = fileBase + ((i - 1) / pdf.numPages) * fileSpan;
-          prog.span = fileSpan / pdf.numPages;
-          prog.label =
-            batch.length > 1
-              ? `OCR ${f.name} page ${i} of ${pdf.numPages}...`
-              : `OCR page ${i} of ${pdf.numPages}...`;
-          console.log(`[bento:ocr] Recognizing ${f.name} page ${i}/${pdf.numPages}`);
-          const { data: r } = await worker.recognize(canvas);
-          let text = r.text.trim();
-          if (headers) text = `- Page ${i} -\n${text}`;
-          pages.push(text);
-        }
-      } else {
-        prog.base = fileBase;
-        prog.span = fileSpan;
-        onProgress?.(
-          fileBase,
-          batch.length > 1 ? `Preprocessing ${f.name}...` : 'Preprocessing image...'
-        );
-        const canvas = await blobToCanvas(f);
-        preprocessForOcr(canvas);
-        prog.label = batch.length > 1 ? `OCR ${f.name}...` : 'Recognizing...';
-        onProgress?.(fileBase, prog.label);
-        const { data: r } = await worker.recognize(canvas);
-        pages.push(r.text.trim());
-      }
+          const f = batch[fi];
+          workerState[wi].fileIdx = fi;
+          const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+          const pages: string[] = [];
 
-      fileResults.push({ f, pages });
+          if (isPdf) {
+            const data = new Uint8Array(await f.arrayBuffer());
+            let pdf;
+            try {
+              pdf = await pdfjs.getDocument({ data }).promise;
+            } catch {
+              throw new Error(`Could not read PDF: ${f.name}`);
+            }
+            workerState[wi].totalPages = pdf.numPages;
+            for (let i = 1; i <= pdf.numPages; i++) {
+              if (signal?.aborted) throw new Error('Cancelled.');
+              const page = await pdf.getPage(i);
+              // 3x scale ~225 dpi - meaningfully better than 2x for small or dense text
+              const viewport = page.getViewport({ scale: 3 });
+              const { canvas, ctx } = makeCanvas(viewport.width, viewport.height);
+              await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+              preprocessForOcr(canvas);
+              workerState[wi].pageIdx = i - 1; // 0-based before recognize fires
+              console.log(`[bento:ocr] w${wi} recognizing ${f.name} page ${i}/${pdf.numPages}`);
+              const { data: r } = await worker.recognize(canvas);
+              fileRecog[fi] = i / pdf.numPages; // snap to exact value after page completes
+              let text = r.text.trim();
+              if (headers) text = `- Page ${i} -\n${text}`;
+              pages.push(text);
+            }
+          } else {
+            workerState[wi].totalPages = 1;
+            workerState[wi].pageIdx = 0;
+            const canvas = await blobToCanvas(f);
+            preprocessForOcr(canvas);
+            console.log(`[bento:ocr] w${wi} recognizing ${f.name}`);
+            const { data: r } = await worker.recognize(canvas);
+            fileRecog[fi] = 1;
+            pages.push(r.text.trim());
+          }
+
+          results.push({ f, pages });
+        }
+
+        return results;
+      })
+    );
+
+    // Reassemble in original file order (chunk results are per-worker, not per-file).
+    const fileResults: { f: File; pages: string[] }[] = new Array(batch.length);
+    for (let wi = 0; wi < numWorkers; wi++) {
+      for (let ci = 0; ci < chunks[wi].length; ci++) {
+        fileResults[chunks[wi][ci]] = chunkResults[wi][ci];
+      }
     }
 
     onProgress?.(1);
@@ -250,7 +298,7 @@ export const process: ProcessFn = async ({ file, files }, { values, onProgress, 
       };
     }
   } finally {
-    await worker.terminate();
+    await Promise.all(workers.map((w) => w.terminate()));
   }
 };
 
