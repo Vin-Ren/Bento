@@ -22,6 +22,7 @@
   let { children } = $props();
 
   let resetOpen = $state(false);
+  let updateReady = $state(false);
 
   // Production only: register the PWA service worker (SvelteKit auto-registration is
   // off — see svelte.config.js). It injects COOP/COEP so the static host becomes
@@ -29,12 +30,45 @@
   // SW is skipped — Vite server headers already provide isolation.
   onMount(() => {
     if (!dev && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/service-worker.js').catch((err) => {
-        console.warn('[sw] registration failed', err);
+      // When the user accepts the update the SW calls skipWaiting(), which fires
+      // controllerchange — we reload then so the new SW serves fresh chunks.
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!refreshing) {
+          refreshing = true;
+          window.location.reload();
+        }
       });
+
+      navigator.serviceWorker
+        .register('/service-worker.js')
+        .then((reg) => {
+          // A SW was already waiting before this page load.
+          if (reg.waiting) {
+            updateReady = true;
+            return;
+          }
+          // Watch for a newly found SW update.
+          reg.addEventListener('updatefound', () => {
+            reg.installing?.addEventListener('statechange', function () {
+              if (this.state === 'installed' && navigator.serviceWorker.controller) {
+                updateReady = true;
+              }
+            });
+          });
+        })
+        .catch((err) => {
+          console.warn('[sw] registration failed', err);
+        });
     }
     bootstrapCOI();
   });
+
+  async function applyUpdate() {
+    const reg = await navigator.serviceWorker.getRegistration();
+    reg?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+    // Reload happens via the controllerchange listener above.
+  }
 
   async function resetState() {
     try {
@@ -90,6 +124,13 @@
 
 <!-- Locked tweak defaults (dev Tweaks panel dropped): density balanced,
      index numbers on, mono category labels on. -->
+{#if updateReady}
+  <div class="update-banner" role="status">
+    <span>A new version is ready.</span>
+    <button type="button" onclick={applyUpdate}>Reload to update</button>
+  </div>
+{/if}
+
 <div class="tb-shell" data-density="balanced" style="--show-index:1">
   <div class="tb-stage {inWork ? 'is-work' : 'is-launch'}">
     <Header {inWork} {atFeedback} />

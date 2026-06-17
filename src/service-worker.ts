@@ -41,12 +41,16 @@ function harden(response: Response, isNav: boolean): Response {
 const PRECACHE = [...build, ...prerendered, ...files.filter((f) => !HEAVY.test(f))];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
-      .then(() => self.skipWaiting())
-  );
+  // No skipWaiting() — we let the open tab finish with its cached chunks.
+  // The layout detects the waiting SW and prompts the user to reload.
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+});
+
+// The layout posts SKIP_WAITING when the user confirms the reload.
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

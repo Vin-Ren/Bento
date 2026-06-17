@@ -61,6 +61,38 @@ body {
   letter-spacing: 0.02em;
 }
 
+/* ---- update-available banner ---- */
+.update-banner {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 10px 20px;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.8rem;
+  border-top: 2px solid var(--cream);
+}
+.update-banner button {
+  padding: 4px 12px;
+  border: 1.5px solid var(--cream);
+  background: transparent;
+  color: var(--cream);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+.update-banner button:hover {
+  background: var(--cream);
+  color: var(--ink);
+}
+
 /* ---- root layout: full viewport, scrolls ---- */
 #root {
   min-height: 100vh;
