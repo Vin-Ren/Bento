@@ -38,7 +38,8 @@
 
   function open(tool: ToolSpec) {
     if (tool.external) {
-      window.open(tool.external, '_blank', 'noopener');
+      const win = window.open(tool.external, '_blank');
+      if (win) win.opener = null;
       return;
     }
     void goto(`${base}/t/${tool.id}`);
