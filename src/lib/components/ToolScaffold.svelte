@@ -36,6 +36,7 @@
   let status = $state(''); // aria-live text + current stage shown by the progress UI
   let log = $state<string[]>([]); // per-run stage log (heavy tools only)
   let committed = $state(false); // current result already filed to the bench?
+  let hasRun = $state(false); // any run started this session (gates the first-run engine hint)
   let logEl = $state<HTMLDivElement | undefined>(); // log scroll container
   let runSeq = 0; // run token: ignore completions superseded by a newer run
   let lastLoggedStage = ''; // tracks the last stage prefix we wrote to the log
@@ -74,7 +75,13 @@
     if (logEl) logEl.scrollTop = logEl.scrollHeight;
   });
 
+  // Heavy WASM engines fetch a sizeable core/model on first use; flag those so the
+  // initial wait reads as a one-time download, not a hang. (live tools are all light.)
+  const HEAVY = new Set(['pdf-compress', 'ocr', 'img-removebg', 'vid-compress', 'aud-edit']);
+  const isHeavy = $derived(HEAVY.has(spec.id));
+
   const file = $derived(files[0] ?? null);
+  const showFirstRun = $derived(isHeavy && !!files[0] && !hasRun && !busy && !result && !error);
   const oversized = $derived(files.some((f) => f.size > SIZE_WARN));
   const fileIsImage = $derived(
     !!file && (file.type.startsWith('image/') || /\.(png|jpe?g|webp|avif|gif)$/i.test(file.name))
@@ -162,6 +169,15 @@
     dragIdx = null;
   }
 
+  // Keyboard-accessible reordering for the multi-file list (drag is mouse-only).
+  function moveFile(from: number, to: number) {
+    if (to < 0 || to >= files.length) return;
+    const next = [...files];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    files = next;
+  }
+
   function removeFile(i: number) {
     const next = files.filter((_, idx) => idx !== i);
     files = next;
@@ -188,6 +204,7 @@
     if (!file) return;
     const seq = ++runSeq;
     busy = true;
+    hasRun = true;
     error = null;
     if (!keepPrev) result = null;
     status = 'Working…';
@@ -312,6 +329,20 @@
                 <span class="fl-size mono">{formatSize(f.size)}</span>
                 <button
                   type="button"
+                  class="fl-move mono"
+                  onclick={() => moveFile(i, i - 1)}
+                  disabled={i === 0}
+                  aria-label="Move {f.name} up">↑</button
+                >
+                <button
+                  type="button"
+                  class="fl-move mono"
+                  onclick={() => moveFile(i, i + 1)}
+                  disabled={i === files.length - 1}
+                  aria-label="Move {f.name} down">↓</button
+                >
+                <button
+                  type="button"
                   class="fl-remove mono"
                   onclick={() => removeFile(i)}
                   aria-label="Remove {f.name}">×</button
@@ -417,6 +448,16 @@
           </div>
         {/each}
       </div>
+    {/if}
+
+    {#if showFirstRun}
+      <p class="tool-firstrun">
+        <span class="tool-firstrun-glyph" aria-hidden="true">⬇</span>
+        <span
+          >First run downloads this tool’s processing engine. After that it’s cached and runs fully
+          offline — even with no connection.</span
+        >
+      </p>
     {/if}
 
     <div class="btn-row">
@@ -544,5 +585,25 @@
       transform: rotate(90deg);
       align-self: center;
     }
+  }
+
+  /* Keyboard-accessible move controls on each multi-file row. */
+  .fl-move {
+    appearance: none;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    line-height: 1;
+    padding: 2px 5px;
+    cursor: pointer;
+  }
+  .fl-move:hover:not(:disabled) {
+    color: var(--ink);
+  }
+  .fl-move:disabled {
+    opacity: 0.3;
+    cursor: default;
   }
 </style>

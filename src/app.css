@@ -2569,3 +2569,62 @@ html {
     gap: 10px;
   }
 }
+
+/* ============================================================
+   Micro-interactions — deliberately subtle. The global
+   prefers-reduced-motion reset (transition/animation-duration
+   !important) neutralises every rule below for those users.
+   ============================================================ */
+
+/* Ease the launcher cell's two-tone invert instead of snapping it. */
+.cell {
+  transition:
+    background 90ms ease,
+    color 90ms ease;
+}
+
+/* "Done" moment: the result block eases in when a run completes.
+   The {#if result} block only mounts on a null -> result transition,
+   so this plays once per run (and once for live tools), not on every
+   live-recompute (which mutates children, not the container). */
+@keyframes result-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tool-result-viz {
+  animation: result-pop 220ms ease both;
+}
+
+/* First-run engine-download hint for heavy WASM tools. */
+.tool-firstrun {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 10px 13px;
+  border: 1px solid var(--divider);
+  background: var(--surface);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.tool-firstrun-glyph {
+  flex: none;
+  color: var(--ink);
+}
+
+/* Hide the keyboard move/open hint on touch devices (no physical keys),
+   even on wide tablets where the max-width:640 rule never fires. */
+@media (hover: none) and (pointer: coarse) {
+  .search-hint {
+    display: none;
+  }
+}

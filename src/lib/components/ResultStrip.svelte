@@ -23,7 +23,27 @@
   } = $props();
 
   let menuOpen = $state(false);
+  let chainEl = $state<HTMLElement | null>(null);
   const targets = $derived(chainTargets(cat));
+
+  // Dismiss the "send to" popover on an outside click or Escape. The effect
+  // attaches its listeners only while the menu is open and after the opening
+  // click has already fired, so it never self-closes on open.
+  $effect(() => {
+    if (!menuOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      if (chainEl && !chainEl.contains(e.target as Node)) menuOpen = false;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') menuOpen = false;
+    };
+    window.addEventListener('pointerdown', onPointer);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('keydown', onKey);
+    };
+  });
 
   async function chainTo(toolId: string) {
     menuOpen = false;
@@ -46,7 +66,7 @@
   </div>
   <div class="res-btns">
     {#if targets.length > 0}
-      <div class="res-chain">
+      <div class="res-chain" bind:this={chainEl}>
         <button class="btn" onclick={() => (menuOpen = !menuOpen)}>
           {menuOpen ? 'send to ▲' : 'send to →'}
         </button>

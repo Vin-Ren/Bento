@@ -43,6 +43,10 @@
       <kbd>↑</kbd><kbd>↓</kbd> move <kbd>↵</kbd> open
     </span>
   </div>
+  <div class="hero-trust mono">
+    <span class="hero-trust-dot" aria-hidden="true"></span>
+    Runs entirely in your browser — files never leave your device, nothing is uploaded.
+  </div>
   <div class="cat-filters">
     <button class="cat-chip mono" class:on={!catFilter} onclick={() => setCatFilter(null)}
       >all</button
@@ -57,3 +61,24 @@
     {/each}
   </div>
 </div>
+
+<style>
+  /* Privacy is Bento's headline promise — surface it by the search bar, not
+     only in the footer. Reuses the "shipped/safe" green from the state tokens. */
+  .hero-trust {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 14px;
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .hero-trust-dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    background: var(--state-shipped);
+  }
+</style>
