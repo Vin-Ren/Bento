@@ -6,6 +6,7 @@
   import Seg from '$lib/components/controls/Seg.svelte';
   import Range from '$lib/components/controls/Range.svelte';
   import { bench } from '$lib/bench/store.svelte';
+  import { current } from '$lib/bench/current.svelte';
   import { formatSize } from '$lib/utils/formatSize';
   import { ProgressEstimator, formatEta } from '$lib/utils/progressEstimator';
 
@@ -20,6 +21,20 @@
   let eta = $state<number | null>(null); // smoothed seconds-to-completion
   let progressNote = $state('');
   let result = $state<ToolResult | null>(null);
+
+  // Surface the result so the page-level "Next" rail can carry it forward. It's
+  // already filed to the bench on produce, so commit is a no-op.
+  $effect(() => {
+    if (result)
+      current.set({
+        name: result.name,
+        cat: result.cat,
+        blob: result.blob,
+        commit: async () => {}
+      });
+    else current.clear();
+    return () => current.clear();
+  });
   let error = $state<string | null>(null);
   let status = $state('');
 
@@ -593,7 +608,7 @@
         <div class="res-label mono">result</div>
         <audio class="res-audio" src={resultUrl} controls preload="metadata"></audio>
       </div>
-      <ResultStrip name={result.name} meta={result.meta} cat={result.cat} blob={result.blob} />
+      <ResultStrip name={result.name} meta={result.meta} blob={result.blob} />
     {/if}
   {/if}
 </div>

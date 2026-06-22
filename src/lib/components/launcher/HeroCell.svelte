@@ -4,15 +4,11 @@
   import type { Cat } from '$lib/tools/types';
 
   let {
-    query = $bindable(),
     catFilter,
-    setCatFilter,
-    searchEl = $bindable()
+    setCatFilter
   }: {
-    query: string;
     catFilter: Cat | null;
     setCatFilter: (c: Cat | null) => void;
-    searchEl?: HTMLInputElement | null;
   } = $props();
 
   const total = SPECS.length;
@@ -27,21 +23,6 @@
       {String(total).padStart(2, '0')} TOOLS / GROWING<br />
       incoming {SUGGESTED.slice(0, 3).join(', ').toLowerCase()}
     </div>
-  </div>
-  <div class="search-wrap">
-    <span class="search-glyph mono">/</span>
-    <input
-      bind:this={searchEl}
-      class="search-input"
-      bind:value={query}
-      placeholder="Search tools"
-      autocomplete="off"
-      spellcheck="false"
-      aria-label="Search tools"
-    />
-    <span class="search-hint mono">
-      <kbd>↑</kbd><kbd>↓</kbd> move <kbd>↵</kbd> open
-    </span>
   </div>
   <div class="hero-trust mono">
     <span class="hero-trust-dot" aria-hidden="true"></span>
@@ -63,13 +44,13 @@
 </div>
 
 <style>
-  /* Privacy is Bento's headline promise — surface it by the search bar, not
-     only in the footer. Reuses the "shipped/safe" green from the state tokens. */
+  /* Privacy is Bento's headline promise — surface it up top, not only in the
+     footer. Reuses the "shipped/safe" green from the state tokens. */
   .hero-trust {
     display: flex;
     align-items: center;
     gap: 9px;
-    margin-top: 14px;
+    margin-top: 2px;
     font-size: 11.5px;
     letter-spacing: 0.04em;
     line-height: 1.4;

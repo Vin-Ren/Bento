@@ -9,7 +9,9 @@
   import '@fontsource/ibm-plex-mono/600.css';
 
   import { page } from '$app/stores';
-  import { afterNavigate } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
+  import { base } from '$app/paths';
+  import { search } from '$lib/nav/search.svelte';
   import { dev } from '$app/environment';
   import { onMount } from 'svelte';
   import { REPO_URL, PORTFOLIO_URL } from '$lib/config';
@@ -103,19 +105,52 @@
   const atFeedback = $derived(path.endsWith('/feedback'));
   const inWork = $derived(path.includes('/t/') || atFeedback);
 
-  // a11y (§R5): move focus to the panel/landing heading on client navigation.
+  // a11y (§R5): move focus to the panel/landing heading on client navigation —
+  // but never yank the caret out of an input the user is typing in (the global
+  // search routes home as you type, and that navigation must not steal focus).
   afterNavigate(() => {
+    const ae = document.activeElement;
+    if (ae && ['INPUT', 'TEXTAREA'].includes(ae.tagName)) return;
     const h = document.querySelector<HTMLElement>('[data-focus-target]');
     h?.focus();
   });
 
-  // Escape-to-home / close bench (the prototype's global key handler).
+  const focusSearch = () => document.querySelector<HTMLInputElement>('.hdr-search')?.focus();
+
+  // Global keyboard map (works on every page):
+  //  - "/" or any printable key  → focus the search box
+  //  - Escape                    → clear an active query, else blur a field,
+  //                                else go back to the grid (keyboard "back")
   function onKeydown(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return;
-    if (bench.drawerOpen) return; // BenchDrawer handles its own Escape
-    const tag = document.activeElement?.tagName;
-    if (tag && ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
-      (document.activeElement as HTMLElement).blur();
+    const ae = document.activeElement as HTMLElement | null;
+    const inField = !!ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName);
+
+    if (e.key === 'Escape') {
+      if (bench.drawerOpen) return; // BenchDrawer handles its own Escape
+      if (inField) {
+        if (ae!.classList.contains('hdr-search') && search.q) search.q = '';
+        else ae!.blur();
+        return;
+      }
+      if (search.q) {
+        search.q = ''; // clear an active query from anywhere
+        return;
+      }
+      if (inWork) void goto(`${base}/`); // keyboard "back" to the grid
+      return;
+    }
+
+    if (inField) return; // never hijack typing inside a field
+
+    if (e.key === '/') {
+      e.preventDefault();
+      focusSearch();
+      return;
+    }
+    // Type-to-search: focus the box and let the character land in it (no
+    // preventDefault, so the keystroke still inserts once focus has moved).
+    if (e.key.length === 1 && /\S/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      focusSearch();
     }
   }
 </script>

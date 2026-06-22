@@ -4,6 +4,7 @@
   import type { ProcessFn, ToolUI } from '$lib/tools/types';
   import { bench } from '$lib/bench/store.svelte';
   import FeedbackModal from '$lib/components/FeedbackModal.svelte';
+  import NextRail from '$lib/components/NextRail.svelte';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -71,6 +72,10 @@
     {/if}
   </div>
 </div>
+
+{#if spec && !loadError}
+  <NextRail {spec} />
+{/if}
 
 {#if spec}
   <FeedbackModal bind:open={feedbackOpen} target={spec.id} targetLabel={spec.name} />

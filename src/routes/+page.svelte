@@ -5,19 +5,18 @@
   import type { Cat, ToolSpec } from '$lib/tools/types';
   import { bench } from '$lib/bench/store.svelte';
   import { catFromMime } from '$lib/bench/media';
+  import { search } from '$lib/nav/search.svelte';
   import HeroCell from '$lib/components/launcher/HeroCell.svelte';
   import FlagshipCell from '$lib/components/launcher/FlagshipCell.svelte';
   import ToolCell from '$lib/components/launcher/ToolCell.svelte';
 
   const COLS = 3; // density 'balanced' is locked
 
-  let query = $state('');
   let catFilter = $state<Cat | null>(null);
   let activeIdx = $state(0);
-  let searchEl = $state<HTMLInputElement | null>(null);
 
   const results = $derived.by(() => {
-    const q = query.trim().toLowerCase();
+    const q = search.q.trim().toLowerCase();
     let list: ToolSpec[] = SPECS;
     if (catFilter) list = list.filter((t) => t.cat === catFilter);
     if (!q) return list;
@@ -26,12 +25,12 @@
 
   // Pre-split with original indices for keyboard nav when not searching/filtering.
   const indexed = $derived(results.map((t, i) => ({ t, i }) as const));
-  const split = $derived(!query && !catFilter);
+  const split = $derived(!search.q && !catFilter);
   const featured = $derived(split ? indexed.filter(({ t }) => t.flagship || t.featured) : indexed);
   const normal = $derived(split ? indexed.filter(({ t }) => !t.flagship && !t.featured) : []);
 
   $effect(() => {
-    void query;
+    void search.q;
     void catFilter;
     activeIdx = 0;
   });
@@ -57,7 +56,8 @@
   }
 
   async function onPaste(e: ClipboardEvent) {
-    if (document.activeElement === searchEl) return;
+    const tag = document.activeElement?.tagName;
+    if (tag && ['INPUT', 'TEXTAREA'].includes(tag)) return;
     const items = e.clipboardData?.items;
     if (!items) return;
     for (const item of items) {
@@ -75,7 +75,13 @@
     }
   }
 
+  // Grid-only navigation. Global keys (/ focus, type-to-search, Escape) live in
+  // the layout so they work on every page.
   function onKeydown(e: KeyboardEvent) {
+    const tag = document.activeElement?.tagName;
+    const inField =
+      tag === 'TEXTAREA' || (tag === 'INPUT' && !document.activeElement?.matches('.hdr-search'));
+    if (inField) return;
     const n = results.length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
       e.preventDefault();
@@ -92,20 +98,6 @@
         e.preventDefault();
         open(results[activeIdx]);
       }
-    } else if (e.key === 'Escape') {
-      if (query) query = '';
-    } else if (e.key === '/' && document.activeElement !== searchEl) {
-      e.preventDefault();
-      searchEl?.focus();
-    } else if (
-      e.key.length === 1 &&
-      /\S/.test(e.key) &&
-      document.activeElement !== searchEl &&
-      !e.metaKey &&
-      !e.ctrlKey &&
-      !e.altKey
-    ) {
-      searchEl?.focus();
     }
   }
 </script>
@@ -116,13 +108,13 @@
 
 <svelte:window onkeydown={onKeydown} onpaste={onPaste} />
 
-<!-- Featured / flagship section (always includes the search bar) -->
+<!-- Featured / flagship section -->
 <div class="bento">
-  <HeroCell bind:query {catFilter} setCatFilter={(c) => (catFilter = c)} bind:searchEl />
+  <HeroCell {catFilter} setCatFilter={(c) => (catFilter = c)} />
 
   {#if results.length === 0}
     <div class="bento-empty">
-      <span class="mono">no tool matches &quot;{query}&quot; - try pdf, image, or compress</span>
+      <span class="mono">no tool matches &quot;{search.q}&quot; - try pdf, image, or compress</span>
     </div>
   {:else}
     {#each featured as { t: tool, i } (tool.id)}
