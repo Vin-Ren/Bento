@@ -106,6 +106,12 @@ export async function webcodecsCompress(file: Blob, opts: WebCodecsCompressOpts)
     // bitrate already forces a transcode, but be explicit: never stream-copy, or
     // the quality/resolution settings would be silently ignored.
     forceTranscode: true,
+    // Bake any source rotation (portrait phone clips carry a 90° flag, not rotated
+    // pixels) into the frames instead of leaving a rotation matrix in the MP4.
+    // Desktop players honor the matrix, but stricter mobile decoders — notably
+    // WhatsApp's — reject such files ("something's wrong with this video"). Baking
+    // it in keeps the hardware encoder; only the pre-encode frames are rotated.
+    allowRotationMetadata: false,
     ...(height ? { height } : {})
   };
   // Match the ffmpeg path: AAC 128 kbps, or drop audio entirely when muted.

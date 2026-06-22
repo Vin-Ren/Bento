@@ -1,7 +1,8 @@
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, rgb } from 'pdf-lib';
 import type { ProcessFn } from '../types';
 import { formatSize } from '$lib/utils/formatSize';
 import { bytesToBlob } from '../_shared/blob';
+import { embedTextFont, unsupportedChars } from '../_shared/pdfFont';
 
 function today(): string {
   return new Date()
@@ -13,6 +14,11 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   console.log('[bento:pdf-sign] Starting', { file: file.name, size: file.size, values });
   const name = String(values.name ?? '').trim();
   if (!name) throw new Error('Type a name to sign with.');
+  const missing = await unsupportedChars(name, 'italic');
+  if (missing.length)
+    throw new Error(
+      `These characters can't be drawn in the signature font: ${missing.join(' ')} — try a Latin-script name.`
+    );
 
   const bytes = await file.arrayBuffer();
   let doc: PDFDocument;
@@ -28,8 +34,8 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
     date: !!values.date
   });
   onProgress?.(0.4, 'Signing…');
-  const font = await doc.embedFont(StandardFonts.HelveticaOblique);
-  const meta = await doc.embedFont(StandardFonts.Helvetica);
+  const font = await embedTextFont(doc, 'italic');
+  const meta = await embedTextFont(doc, 'regular');
 
   const pages = doc.getPages();
   let targets = pages;

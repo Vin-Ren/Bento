@@ -8,7 +8,13 @@ import { formatSize } from '$lib/utils/formatSize';
 const FORMATS: Record<string, { ext: string; mime: string; codec: string[] }> = {
   mp3: { ext: 'mp3', mime: 'audio/mpeg', codec: ['-c:a', 'libmp3lame', '-q:a', '2'] },
   wav: { ext: 'wav', mime: 'audio/wav', codec: ['-c:a', 'pcm_s16le'] },
-  m4a: { ext: 'm4a', mime: 'audio/mp4', codec: ['-c:a', 'aac', '-b:a', '192k'] },
+  m4a: {
+    ext: 'm4a',
+    mime: 'audio/mp4',
+    // +faststart moves the moov atom to the front so the .m4a streams/seeks and
+    // is accepted by stricter players instead of needing the whole file first.
+    codec: ['-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart']
+  },
   ogg: { ext: 'ogg', mime: 'audio/ogg', codec: ['-c:a', 'libvorbis', '-q:a', '5'] }
 };
 
@@ -75,20 +81,28 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
 
   onProgress?.(LOAD_W, 'Processing…');
   console.log('[bento:aud-edit] Processing audio', { format: fmt.ext, gain, fadeIn, fadeOut, dur });
-  const data = await runFFmpeg(file, {
-    inName,
-    outName,
-    onProgress: (f) => onProgress?.(LOAD_W + f * (1 - LOAD_W), 'Processing…'),
-    args: (i, o) => {
-      const a: string[] = [];
-      if (start > 0) a.push('-ss', String(start)); // input seek (fast + accurate enough)
-      a.push('-i', i);
-      if (end != null && dur > 0) a.push('-t', String(dur));
-      if (filters.length) a.push('-af', filters.join(','));
-      a.push('-map_metadata', '-1', ...fmt.codec, o);
-      return a;
-    }
-  });
+  let data: Uint8Array;
+  try {
+    data = await runFFmpeg(file, {
+      inName,
+      outName,
+      onProgress: (f) => onProgress?.(LOAD_W + f * (1 - LOAD_W), 'Processing…'),
+      args: (i, o) => {
+        const a: string[] = [];
+        if (start > 0) a.push('-ss', String(start)); // input seek (fast + accurate enough)
+        a.push('-i', i);
+        if (end != null && dur > 0) a.push('-t', String(dur));
+        if (filters.length) a.push('-af', filters.join(','));
+        a.push('-map_metadata', '-1', ...fmt.codec, o);
+        return a;
+      }
+    });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : '';
+    if (/does not contain any stream|Output file is empty|matches no streams/i.test(msg))
+      throw new Error('This file has no audio track to edit.', { cause: e });
+    throw e;
+  }
   onProgress?.(1);
 
   const blob = new Blob([new Uint8Array(data)], { type: fmt.mime });

@@ -6,7 +6,13 @@ import { formatSize } from '$lib/utils/formatSize';
 
 const FORMATS: Record<string, { ext: string; mime: string; codec: string[] }> = {
   mp3: { ext: 'mp3', mime: 'audio/mpeg', codec: ['-c:a', 'libmp3lame', '-q:a', '2'] },
-  m4a: { ext: 'm4a', mime: 'audio/mp4', codec: ['-c:a', 'aac', '-b:a', '192k'] },
+  m4a: {
+    ext: 'm4a',
+    mime: 'audio/mp4',
+    // +faststart moves the moov atom to the front so the .m4a streams/seeks and
+    // is accepted by stricter players instead of needing the whole file first.
+    codec: ['-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart']
+  },
   ogg: { ext: 'ogg', mime: 'audio/ogg', codec: ['-c:a', 'libvorbis', '-q:a', '5'] },
   wav: { ext: 'wav', mime: 'audio/wav', codec: ['-c:a', 'pcm_s16le'] }
 };
@@ -24,12 +30,21 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   await getFFmpeg((d) => onProgress?.(d * LOAD_W, 'Downloading engine…'));
 
   onProgress?.(LOAD_W, 'Extracting…');
-  const data = await runFFmpeg(file, {
-    inName,
-    outName,
-    onProgress: (f) => onProgress?.(LOAD_W + f * (1 - LOAD_W), 'Extracting…'),
-    args: (i, o) => ['-i', i, '-vn', ...fmt.codec, '-map_metadata', '-1', o]
-  });
+  let data: Uint8Array;
+  try {
+    data = await runFFmpeg(file, {
+      inName,
+      outName,
+      onProgress: (f) => onProgress?.(LOAD_W + f * (1 - LOAD_W), 'Extracting…'),
+      args: (i, o) => ['-i', i, '-vn', ...fmt.codec, '-map_metadata', '-1', o]
+    });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : '';
+    // -vn with no audio stream → ffmpeg writes nothing and exits non-zero.
+    if (/does not contain any stream|Output file is empty|matches no streams/i.test(msg))
+      throw new Error('This video has no audio track — there’s nothing to extract.', { cause: e });
+    throw e;
+  }
   onProgress?.(1);
 
   const blob = new Blob([new Uint8Array(data)], { type: fmt.mime });

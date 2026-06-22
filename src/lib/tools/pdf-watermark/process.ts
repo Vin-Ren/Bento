@@ -1,13 +1,20 @@
-import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { PDFDocument, degrees, rgb } from 'pdf-lib';
 import type { ProcessFn } from '../types';
 import { formatSize } from '$lib/utils/formatSize';
 import { bytesToBlob } from '../_shared/blob';
+import { embedTextFont, unsupportedChars } from '../_shared/pdfFont';
 
 export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   console.log('[bento:pdf-watermark] Starting', { file: file.name, size: file.size, values });
   const text = String(values.text ?? '').trim() || 'CONFIDENTIAL';
   const opacity = Math.min(1, Math.max(0.05, Number(values.opacity ?? 20) / 100));
   const size = Number(values.size ?? 60);
+
+  const missing = await unsupportedChars(text, 'bold');
+  if (missing.length)
+    throw new Error(
+      `These characters can't be drawn in the watermark font: ${missing.join(' ')} — try Latin-script text.`
+    );
 
   const bytes = await file.arrayBuffer();
   let doc: PDFDocument;
@@ -18,7 +25,7 @@ export const process: ProcessFn = async ({ file }, { values, onProgress }) => {
   }
 
   console.log('[bento:pdf-watermark] Stamping', { text, opacity, size });
-  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  const font = await embedTextFont(doc, 'bold');
   const pages = doc.getPages();
   pages.forEach((page, i) => {
     onProgress?.((i / pages.length) * 0.9, `Stamping page ${i + 1} of ${pages.length}…`);

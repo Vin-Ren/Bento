@@ -20,11 +20,18 @@ export async function encodeImage(blob: Blob, opts: EncodeOpts): Promise<Blob> {
   const w = opts.width ?? bmp.width;
   const h = opts.height ?? bmp.height;
   const { canvas, ctx } = makeCanvas(w, h);
+  const mime = IMG_MIME[opts.fmt] ?? 'image/png';
+  // JPEG has no alpha channel: a transparent source would otherwise composite
+  // onto black. Lay down white first so transparency reads as white "paper"
+  // instead of a black box. (PNG/WebP/AVIF keep their alpha — no fill.)
+  if (mime === 'image/jpeg') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bmp, 0, 0, w, h);
   bmp.close?.();
 
-  const mime = IMG_MIME[opts.fmt] ?? 'image/png';
   const quality = mime === 'image/png' ? undefined : opts.quality;
   try {
     const out = await canvasToBlob(canvas, mime, quality);
