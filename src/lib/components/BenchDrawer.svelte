@@ -5,11 +5,16 @@
   import { chainTargets } from '$lib/tools';
   import { download } from '$lib/utils/download';
 
+  let menuFor = $state<string | null>(null);
   let drawerEl = $state<HTMLElement | null>(null);
   let tabEl = $state<HTMLButtonElement | null>(null);
 
   const open = $derived(bench.drawerOpen);
   const items = $derived(bench.items);
+
+  $effect(() => {
+    if (!open) menuFor = null;
+  });
 
   // Focus management: when the drawer opens, focus it; on close, return to tab.
   $effect(() => {
@@ -50,6 +55,7 @@
   }
 
   async function chainTo(toolId: string, itemId: string) {
+    menuFor = null;
     const item = items.find((i) => i.id === itemId);
     if (!item) return;
     const ok = await bench.chain(toolId, item);
@@ -101,7 +107,8 @@
     <div class="bench-list">
       {#each items as it (it.id)}
         {@const targets = chainTargets(it.cat)}
-        <div class="bench-item">
+        {@const menuOpen = menuFor === it.id}
+        <div class="bench-item" class:menu-open={menuOpen}>
           <div class="bench-item-top">
             <span class="bench-tag mono">{(it.cat || 'file').toUpperCase()}</span>
             {#if it.fromTool}<span class="bench-from mono">from {it.fromTool}</span>{/if}
@@ -110,6 +117,26 @@
           <div class="bench-name">{it.name}</div>
           <div class="bench-meta mono">{it.meta}</div>
           <div class="bench-actions">
+            {#if targets.length > 0}
+              <div class="bench-send">
+                <button
+                  class="bench-act mono"
+                  class:on={menuOpen}
+                  onclick={() => (menuFor = menuOpen ? null : it.id)}>send to →</button
+                >
+                {#if menuOpen}
+                  <div class="bench-menu">
+                    {#each targets as t (t.id)}
+                      <button class="bench-menu-opt mono" onclick={() => chainTo(t.id, it.id)}
+                        >{t.name}</button
+                      >
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            {:else}
+              <span class="bench-act muted mono">single file only</span>
+            {/if}
             <button
               class="bench-act mono"
               disabled={!it.hasBlob}
@@ -118,16 +145,6 @@
               download
             </button>
           </div>
-          {#if targets.length > 0}
-            <div class="bench-send-rail">
-              <span class="bench-send-label mono">send to</span>
-              {#each targets as t (t.id)}
-                <button class="bench-chip mono" onclick={() => chainTo(t.id, it.id)}
-                  >{t.name}</button
-                >
-              {/each}
-            </div>
-          {/if}
         </div>
       {/each}
     </div>

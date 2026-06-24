@@ -170,68 +170,6 @@ body {
   outline-offset: 2px;
 }
 
-/* Right-hand header cluster: global search + meta + Feedback. */
-.tb-home-right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.hdr-search-wrap {
-  display: flex;
-  align-items: center;
-  border: var(--border);
-  background: var(--surface);
-}
-.hdr-search-glyph {
-  font-size: 12px;
-  color: var(--muted);
-  padding: 0 9px;
-  border-right: var(--border);
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-}
-.hdr-search {
-  width: 190px;
-  border: none;
-  outline: none;
-  background: transparent;
-  font-family: 'IBM Plex Sans', sans-serif;
-  font-weight: 300;
-  font-size: 13px;
-  padding: 8px 11px;
-  color: var(--ink);
-}
-.hdr-search::placeholder {
-  color: var(--muted);
-}
-.hdr-search-wrap:focus-within {
-  border-color: var(--ink);
-}
-/* Drop the native search clear/decoration so it matches the mono aesthetic. */
-.hdr-search::-webkit-search-decoration,
-.hdr-search::-webkit-search-cancel-button {
-  appearance: none;
-}
-@media (max-width: 640px) {
-  .tb-home-right {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .hdr-search-wrap {
-    order: -1;
-    width: 100%;
-  }
-  .hdr-search {
-    width: 100%;
-    flex: 1;
-  }
-  /* On small screens the meta tagline is noise next to the search box. */
-  .tb-home-right .tb-meta {
-    display: none;
-  }
-}
-
 /* ============================================================
    BENTO LAUNCHER
    ============================================================ */
@@ -440,6 +378,52 @@ body {
   text-align: right;
   line-height: 1.6;
 }
+.search-wrap {
+  display: flex;
+  align-items: center;
+  border: var(--border);
+  background: var(--surface);
+}
+.search-glyph {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 14px;
+  padding: 0 14px;
+  color: var(--muted);
+  border-right: var(--border);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+.search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-weight: 300;
+  font-size: 17px;
+  padding: 15px 14px;
+  color: var(--ink);
+}
+.search-input::placeholder {
+  color: var(--muted);
+  font-weight: 300;
+}
+.search-hint {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.search-hint kbd {
+  font-family: inherit;
+  border: 1px solid var(--divider);
+  padding: 1px 5px;
+  margin: 0 1px;
+}
+
 .cat-filters {
   display: flex;
   gap: 0;
@@ -2094,6 +2078,9 @@ details[open] .fb-dropped-summary::before {
   padding: 14px 16px;
   border-bottom: 1px solid var(--divider);
 }
+.bench-item.menu-open {
+  background: #faf9f6;
+}
 .bench-item-top {
   display: flex;
   align-items: center;
@@ -2142,6 +2129,9 @@ details[open] .fb-dropped-summary::before {
   align-items: center;
   gap: 8px;
 }
+.bench-send {
+  position: relative;
+}
 .bench-act {
   appearance: none;
   cursor: pointer;
@@ -2155,7 +2145,51 @@ details[open] .fb-dropped-summary::before {
     background 110ms,
     color 110ms;
 }
-.bench-act:hover {
+.bench-act:hover,
+.bench-act.on {
+  background: var(--ink);
+  color: var(--cream);
+}
+.bench-act.muted {
+  border-color: var(--divider);
+  color: var(--muted);
+  cursor: default;
+}
+.bench-act.muted:hover {
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.bench-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  min-width: 170px;
+  border: var(--border);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(26, 26, 26, 0.16);
+}
+.bench-menu-opt {
+  display: block;
+  width: 100%;
+  text-align: left;
+  appearance: none;
+  cursor: pointer;
+  background: var(--surface);
+  border: none;
+  border-bottom: 1px solid var(--divider);
+  font-size: 12.5px;
+  color: var(--ink);
+  padding: 9px 12px;
+  transition:
+    background 90ms,
+    color 90ms;
+}
+.bench-menu-opt:last-child {
+  border-bottom: none;
+}
+.bench-menu-opt:hover {
   background: var(--ink);
   color: var(--cream);
 }
@@ -2466,6 +2500,11 @@ html {
     grid-column: span 1;
   }
 
+  /* hide keyboard hints in search bar */
+  .search-hint {
+    display: none;
+  }
+
   /* shrink headings */
   .panel-title {
     font-size: 28px;
@@ -2582,87 +2621,10 @@ html {
   color: var(--ink);
 }
 
-/* ============================================================
-   NEXT RAIL — page-level "send result to the next tool"
-   ============================================================ */
-.next-rail {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--divider);
-}
-.next-rail-label {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  flex: none;
-}
-.next-rail-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.next-chip {
-  appearance: none;
-  background: var(--surface);
-  border: var(--border);
-  color: var(--ink);
-  font-size: 12px;
-  letter-spacing: 0.03em;
-  padding: 7px 12px;
-  cursor: pointer;
-  transition:
-    background 110ms,
-    color 110ms,
-    border-color 110ms;
-}
-.next-chip:hover {
-  background: var(--ink);
-  color: var(--cream);
-  border-color: var(--ink);
-}
-.next-chip:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-/* Bench item handoff: inline chips instead of a popover menu. */
-.bench-send-rail {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-.bench-send-label {
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin-right: 2px;
-}
-.bench-chip {
-  appearance: none;
-  background: var(--surface);
-  border: 1px solid var(--divider);
-  color: var(--ink);
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  padding: 4px 9px;
-  cursor: pointer;
-  transition:
-    background 110ms,
-    color 110ms,
-    border-color 110ms;
-}
-.bench-chip:hover {
-  background: var(--ink);
-  color: var(--cream);
-  border-color: var(--ink);
-}
-.bench-chip:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+/* Hide the keyboard move/open hint on touch devices (no physical keys),
+   even on wide tablets where the max-width:640 rule never fires. */
+@media (hover: none) and (pointer: coarse) {
+  .search-hint {
+    display: none;
+  }
 }

@@ -7,7 +7,6 @@
   import Seg from '$lib/components/controls/Seg.svelte';
   import SizeBar from '$lib/components/SizeBar.svelte';
   import { bench } from '$lib/bench/store.svelte';
-  import { current } from '$lib/bench/current.svelte';
   import { formatSize } from '$lib/utils/formatSize';
 
   let { spec, process, initialFile = null }: ToolUIProps = $props();
@@ -29,20 +28,6 @@
 
   let busy = $state(false);
   let result = $state<ToolResult | null>(null);
-
-  // Surface the result so the page-level "Next" rail can carry it forward. It's
-  // already filed to the bench on produce, so commit is a no-op.
-  $effect(() => {
-    if (result)
-      current.set({
-        name: result.name,
-        cat: result.cat,
-        blob: result.blob,
-        commit: async () => {}
-      });
-    else current.clear();
-    return () => current.clear();
-  });
   let error = $state<string | null>(null);
   let status = $state('');
 
@@ -325,7 +310,7 @@
         <MediaPreview blob={result.blob} cat="img" name={result.name} label="result" />
         <SizeBar inputBytes={file.size} outputBytes={result.blob.size} />
       </div>
-      <ResultStrip name={result.name} meta={result.meta} blob={result.blob} />
+      <ResultStrip name={result.name} meta={result.meta} cat={result.cat} blob={result.blob} />
     {/if}
   {/if}
 </div>

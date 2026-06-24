@@ -12,7 +12,6 @@
   import Toggle from './controls/Toggle.svelte';
   import DimRow from './controls/DimRow.svelte';
   import { bench } from '$lib/bench/store.svelte';
-  import { current } from '$lib/bench/current.svelte';
   import { formatSize } from '$lib/utils/formatSize';
   import { ProgressEstimator, formatEta } from '$lib/utils/progressEstimator';
   import { stagePrefix } from '$lib/utils/videoProgress';
@@ -61,22 +60,6 @@
     rafId = 0;
   }
   onDestroy(stopProgressLoop);
-
-  // Surface the current result so the page-level "Next" rail can carry it into
-  // the next tool. Clear it when this tool unmounts (navigation / tool switch).
-  $effect(() => {
-    if (result) {
-      current.set({
-        name: result.name,
-        cat: result.cat,
-        blob: result.blob,
-        commit: commitToBench
-      });
-    } else {
-      current.clear();
-    }
-  });
-  onDestroy(() => current.clear());
 
   // Append a timestamped line to the run log. Heavy engines (ffmpeg/ghostscript/OCR)
   // move through distinct stages — load → process → finalize — so a short log gives a
@@ -557,6 +540,7 @@
       <ResultStrip
         name={result.name}
         meta={result.meta}
+        cat={result.cat}
         blob={result.blob}
         onUse={spec.live ? commitToBench : undefined}
       />
