@@ -24,6 +24,15 @@
     }
   });
 
+  // Prevent body scroll on mobile when the drawer is open.
+  $effect(() => {
+    if (typeof document === 'undefined') return;
+    document.body.style.overflow = open ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  });
+
   function onKeydown(e: KeyboardEvent) {
     if (!open) return;
     if (e.key === 'Escape') {
@@ -76,6 +85,14 @@
   <span class="bench-tab-word mono">BENCH</span>
   <span class="bench-tab-count mono">{items.length}</span>
 </button>
+
+<!-- Backdrop: closes the drawer when tapping outside (critical on mobile). -->
+<div
+  class="bench-overlay"
+  class:visible={open}
+  aria-hidden="true"
+  onclick={() => bench.setOpen(false)}
+></div>
 
 <div
   bind:this={drawerEl}
