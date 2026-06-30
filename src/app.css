@@ -1969,6 +1969,20 @@ details[open] .fb-dropped-summary::before {
   color: var(--ink);
 }
 
+.bench-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(26, 26, 26, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+.bench-overlay.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .bench-drawer {
   position: fixed;
   top: 0;
@@ -2273,6 +2287,7 @@ details[open] .fb-dropped-summary::before {
 @media (prefers-reduced-motion: reduce) {
   .tb-stage,
   .bench-drawer,
+  .bench-overlay,
   .bench-tab,
   .fade-in,
   * {

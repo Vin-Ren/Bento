@@ -2,6 +2,7 @@
   import { CATS, PRESENT_CATS, SPECS } from '$lib/tools';
   import { SUGGESTED } from '$lib/catalog';
   import type { Cat } from '$lib/tools/types';
+  import PreloadPanel from './PreloadPanel.svelte';
 
   let {
     query = $bindable(),
@@ -60,6 +61,7 @@
       >
     {/each}
   </div>
+  <PreloadPanel />
 </div>
 
 <style>
